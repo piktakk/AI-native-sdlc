@@ -1,0 +1,72 @@
+# 只读核对工具
+
+主聊天按需使用 [sdlc.py](../scripts/sdlc.py)。只读检查，结果发往标准输出，调用方在获准路径保存需要归档的 JSON。示例从项目根执行，`TOOL` 代表安装目录下的 `scripts/sdlc.py`，使用 Python 3.10+ 和 UTF-8。建议 Windows 使用 PowerShell 7 的 `Set-Content -Encoding utf8` 保存 JSON。0 表示所选机械检查一致，1 表示不一致或仍需核对，2 表示输入有误。解释性输出和摘要不代表放行。
+
+## 当前状态
+
+轻量任务直接沿用[编排记录](../assets/run-state.md)。已有自由文本使用 `status` 只读定位页首，存在歧义时回查原件。长任务可把 run.md 的当前状态区替换为唯一的 `sdlc-state` JSON 围栏，历史事件继续追加。主聊天只更新这一个状态区。下例为待修改时的字段示意，尖括号内容按原件填入。
+
+```sdlc-state
+{
+  "task":"T","gate":"03-code","slice":"S2","endpoint":"03-code",
+  "owner":"〈主聊天引用〉","workspace":"〈实际项目根〉","skill":"〈入口〉",
+  "authority":"〈授权来源与要求〉","risk":"严格，升级恢复",
+  "resource_policy":{"default":"额度优先","task_id":"T","overrides":{"03":"质量优先"}},
+  "candidate":"s2-03","previous_approved":"s1-02","status":"待修改",
+  "next_action":"A 按 F-02 修复后送审","open_issues":["F-02"],
+  "pending":[],"inflight":[],"writes":["src","tests","docs/handoff.md"],
+  "limit":3,"accepted_rework":{"03-code/S2":["S2-A02","S2-A03"]},
+  "snapshot":{"path":"docs/s2-03.json","sha256":"〈清单原始字节摘要〉"},
+  "upstream":[{"path":"docs/plan-review.md","sha256":"〈上游记录摘要〉"}],
+  "evidence":[{"path":"docs/handoff.md","sha256":"〈交接摘要〉"}],
+  "review":{"task":"T","gate":"03-code","slice":"S2","candidate":"s2-03",
+    "snapshot_sha256":"〈同一清单摘要〉","round":"R03","result":"需修改",
+    "independent":true,"path":"docs/S2-review.md","sha256":"〈审核原件摘要〉"},
+  "delivered":"导入预览","development":"回归检查待补","acceptance":"未开始",
+  "release":"未发布","unverified":"旧版重试","decision":"暂无"
+}
+```
+
+- 用关口 ID 表示 endpoint，附加终点条件写入 authority。无切片填 `-`。首次开始的 01-intent 或独立分诊 06-operate 可填 `upstream: []` 并写 `start_basis`。无固定候选或审核时对应字段填 null，不能据此放行。把会影响放行的输入版本一并绑定。原件按项目根相对路径定位，流程文档可独立更新，更新后须人工核对受影响的引用。
+- 派工前将预登记项加入 inflight，记录原指派 ID、角色、写入范围、预期交付。派发后补代理引用、选档、实际状态与最后进展。确认结束和交接后才移至历史。pending 列待保存、顺序未定、未合并及其他阻断。原始返工指派 ID 仅在 A 已接收时登记，按关口/切片保留各组历史，恢复时沿用同一 ID。跨关口时不要清除旧组。
+- `status --run run.md` 显示当前状态和派工。换用 `rework` 看已登记去重计数与余额，换用 `report` 看简短进度。主聊天核对实际接收证据、可见中断及连续无进展记录。
+- `resume --run run.md --root .` 会显示状态并检查在途、待核项、快照和所列原件。未关闭意见需接着处理。先核对实际工作区、所有权、用户最新要求和代理状态，未核实时暂停派工。
+- `check-gate --run run.md --root .` 仅用于复核主聊天拟记录的跨关口放行或终点结案。额外检查终点、执行交接或证据原件、审核对象与轮次、独立通过声明和未结必改项。同关口内切片之间的接续先用 resume，手工核对剩余授权范围。额度耗尽仍可接受最后一次返工的有效通过。脚本核对已填字段与文件摘要，无法验证文字结论、外部新轮次、登记的完整性或审批权限。逐级判断放行、正式裁决及确认仍按[工作流](workflow.md#关口放行依据)人工核对。
+
+## 资源预设记录
+
+可选的 `resource_policy` 只供当前聊天接续，旧记录缺省按平衡显示。主聊天根据[用户切换范围](presets.md#听懂切换范围)维护。上例在构建阶段临时采用质量优先，进入验证后恢复额度优先。
+
+- `default` 保存本聊天默认。有临时设置时 `task_id` 须与 task 一致。overrides 的键可用 `task`、两位阶段号或完整关口 ID。多项适用时按关口、阶段、任务、聊天的顺序选取。
+- 主聊天在完成或取消对应范围时删除该项，按用户明确的恢复要求更新外层设置。额外的结束条件或指定恢复档写在当前状态的交接说明里。单次指定和在途代理实际选档记在指派中，不改默认值。
+- status、resume 和 report 的 `recorded_preset` 是按已保存范围推算的派工偏好，已完成任务只显示聊天默认。命令只读。实际派工前优先核对最新用户要求、单次指定和在途状态，不能从偏好推断某个代理的实际模型。
+
+## 候选清单
+
+```text
+python -B TOOL freeze --root . --revision s2-03 --scope src --scope tests --scope docs/spec.md --absent src/old.py
+python -B TOOL verify-snapshot --root . --revision s2-03 --manifest docs/s2-03.json --sha256 <送审前记录的清单摘要>
+```
+
+将 freeze 输出保存到扫描范围以外的独立文件，按原始字节计算 SHA-256 并登记。以基线差异核实 scope 完整性，路径使用根下的相对路径和正斜线。文件目录递归核对，增加、缺失、修改及声明删除后重现均须处理。单独列文件只覆盖这些文件。工作区变更与交付包需分别指定实际根。流程记录、构建缓存等排除的依据由主聊天核实。
+
+复跑路径可用 `--scope replay.json --replay replay.json` 加入检查。用结构化参数表示从当前根复跑的命令，例如下列文件。
+
+```json
+{"revision":"s2-03","argv":["python","-B",{"file":"tests/check.py"},"--input",{"file":"src/data.json"}]}
+```
+
+每个 file 必须在本次清单范围内。其余参数只接收字母、数字、下划线和连字符。脚本只核对声明的版本和文件路径，绝不执行参数。旧目录即使仍存在，也不能用来替代本次的根与输入。复杂命令或文档里的自由文本由 A、B 核对实际 cwd、参数、产物和日志。
+
+## 验收索引
+
+原有 AC 列表继续使用[台账约定](stages/04-verify.md#可选的验收台账校验)。已有项目可从获准规格或对应的计划矩阵生成索引。
+
+```text
+python -B TOOL index --spec spec.md --matrix plan.md --section "## 5. 验收安排与状态"
+python -B TOOL check-evidence --spec spec.md --matrix plan.md --index index.json --index-sha256 <已核实索引摘要> --revision s2-03 --evidence evidence.json
+```
+
+选择唯一的二级标题，读取该节内含子标题的全部规范管道表格。首列以编号开头，可跟空格和说明，支持 B01、B35-a、V01 等。以报错行号排查空项、重复、错列、缺少边界或混入的其他表格。生成结果携带完整规格与矩阵摘要、各项行号和首列原文。表格若就在规格中，两个参数指定同一文件。
+
+A 在规格或计划交接中列出完整范围，B 核对所有适用表格、正文、子项和映射后，主聊天固定索引原始字节摘要。解析范围外的正文不会自动成为条目。混合格式无法完整提取时，可人工编制 `{"spec_sha256":"〈规格摘要〉","items":[{"id":"B01","line":12,"anchor":"原文定位片段"}]}`，行号从 1 起算，片段应在该行只出现一次。人工索引省略 --matrix，由 B 对照规格逐项复核完整性。引用已核实的摘要，避免用待检查文件自行证明自身有效。仅验部分时按原台账规则重复指定 --acceptance-id，必须有范围依据。
