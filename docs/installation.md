@@ -1,21 +1,38 @@
-# 安装与使用 · Installation and usage
+# 安装与更新
 
-## 在 Codex 中安装
+[English](#installation-and-updates) · [返回快速上手](../README.md#快速上手)
 
-在提供 `$skill-installer` 的环境中，可指定 GitHub 上的 Skill 子目录。下面的命令固定到首发版本。
+## 通过 Codex 安装
+
+在 Codex 聊天中把以下内容作为一条消息发送。示例固定到 `v1.0.0`。
 
 ```text
-$skill-installer install https://github.com/13558619177/AI-native-sdlc/tree/v1.0.0/skills/ai-native-sdlc-single-chat
+$skill-installer
+从 piktakk/AI-native-sdlc 安装
+版本 v1.0.0
+skills/ai-native-sdlc-single-chat
 ```
 
-也可[下载这个版本的源码 ZIP](https://github.com/13558619177/AI-native-sdlc/archive/refs/tags/v1.0.0.zip)。解压后，将完整的 [`ai-native-sdlc-single-chat`](../skills/ai-native-sdlc-single-chat) 子目录放入用户的 `~/.agents/skills/`，或项目的 `.agents/skills/`。保留 `SKILL.md`、`agents/`、`assets/`、`references/` 和 `scripts/` 的相对位置。已有同名安装时，先定位原位置，更新该副本以避免重复入口。找不到 Skill 时重启 Codex。参见 [Codex 技能目录](https://learn.chatgpt.com/docs/build-skills)。
+## 手动安装与更新
 
-## 使用与接续
+1. [下载 v1.0.0 源码 ZIP](https://github.com/piktakk/AI-native-sdlc/archive/refs/tags/v1.0.0.zip)并解压。
+2. 找到 `skills/ai-native-sdlc-single-chat`，复制整个目录到下面其中一个位置。用户级为 `~/.agents/skills/`，项目级为项目根目录的 `.agents/skills/`。目标目录形如 `.agents/skills/ai-native-sdlc-single-chat/SKILL.md`。
+3. 如果已有同名 Skill，先定位旧副本，在原位置更新。确认自定义修改已备份，避免在多个位置重复安装。
+4. 在项目聊天输入 `$`，查看是否出现 `ai-native-sdlc-single-chat`。如未出现，重启 Codex 并检查 `SKILL.md` 是否多嵌套了一层目录。 [Codex Skill 查找位置](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
 
-在 Codex 里调用 `$ai-native-sdlc-single-chat`，交代需要完成的变更、允许的范围和停止点。例如「只复审，不返工」或「只完成构建和开发自检」。完整执行需要宿主提供独立子代理。只读校验命令需要 Python 3.10+，依赖与用法见[仓库首页](../README.md)。
+## Installation and updates
 
-## Install and invoke
+Send the following as one message in Codex.
 
-Run the installer prompt above if `$skill-installer` is available. For a manual install, extract the archive and copy the full [skill directory](../skills/ai-native-sdlc-single-chat) into `~/.agents/skills/` for your user or into `.agents/skills/` for a project. Update the existing copy if the same skill is already installed. Restart Codex if the skill does not appear. See the [official discovery guide](https://learn.chatgpt.com/docs/build-skills).
+```text
+$skill-installer
+Install from piktakk/AI-native-sdlc
+Use tag v1.0.0
+skills/ai-native-sdlc-single-chat
+```
 
-Invoke `$ai-native-sdlc-single-chat` and specify the deliverable and authorized endpoint. See the [CSV example](../examples/csv-export.md) or return to the [English README](../README_EN.md).
+For manual installation, [download the v1.0.0 source ZIP](https://github.com/piktakk/AI-native-sdlc/archive/refs/tags/v1.0.0.zip) and extract it. Copy the entire `skills/ai-native-sdlc-single-chat` folder into `~/.agents/skills/` for user-wide use, or into `.agents/skills/` at the project root. If you already installed the skill, back up any customizations and update the existing copy to avoid duplicate entries.
+
+Type `$` in the target project chat and look for `ai-native-sdlc-single-chat`. If it is missing, restart Codex and check that the installed folder contains `SKILL.md` directly. [Official discovery guide](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+
+[Back to Quick start](../README_EN.md#quick-start)
