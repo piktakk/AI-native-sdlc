@@ -1,57 +1,75 @@
 # AI-native SDLC for Codex
 
-[English](README_EN.md) · [安装指南](docs/installation.md) · [使用示例](examples/csv-export.md) · [版本记录](CHANGELOG.md)
+在一个 Codex 聊天里推进开发。执行代理实现和自检，独立审核代理核对候选并逐轮留档。你指定任务范围和停止点，主聊天负责派工、返工和放行。
 
-在一个 Codex 聊天中完成软件开发交付。主聊天负责派工和判断何时进入下一关，执行代理负责实现和自检，独立审核代理按规格核对固定候选并逐轮留档。用户决定交付终点和需要人工确认的事项。
+[English](README_EN.md) · [安装指南](docs/installation.md) · [完整示例](examples/csv-export.md) · [版本记录](CHANGELOG.md)
 
-## 快速开始
+## 快速上手
 
-在支持 `$skill-installer` 的 Codex 中请求：
+### 1. 安装 Skill
 
-```text
-$skill-installer install https://github.com/13558619177/AI-native-sdlc/tree/v1.0.0/skills/ai-native-sdlc-single-chat
-```
-
-首次使用时，指定任务和终点：
+在 **Codex 聊天**里粘贴以下四行，作为一条消息发送。安装固定到 `v1.0.0`。
 
 ```text
-$ai-native-sdlc-single-chat 修复空数据导出时丢失 CSV 表头的问题。
-保持现有接口，补回归测试，推进到本地验证通过。
+$skill-installer
+13558619177/AI-native-sdlc
+版本 v1.0.0
+skills/ai-native-sdlc-single-chat
 ```
 
-同一聊天后续可说「继续」「只复审这一轮」或「这个阶段用额度优先，完成后恢复平衡」。主聊天按当前意图判断是否需要启动流程。查询进度和解释代码通常直接处理。
+安装后，在项目聊天输入 `$`，找到 `ai-native-sdlc-single-chat`。找不到时可重启 Codex，或按[手动安装指南](docs/installation.md)操作。完整流程需要支持独立子代理的 Codex 环境。
 
-## 流程
+### 2. 交给它一个边界清楚的任务
 
-```mermaid
-flowchart LR
-    User["用户设定范围和终点"] --> Main["主聊天派工"]
-    Main --> A["A 执行、自检、提交候选"]
-    A --> B["B 独立审核、留档"]
-    B -->|需修改| Main
-    B -->|通过或阻塞| Gate["主聊天核对结论和证据"]
-    Gate -->|符合放行条件且有下一关| Main
-    Gate -->|达到终点或需人工决定| End["报告结果和接续点"]
+在要修改的项目中打开 Codex 聊天，发一条带**目标、约束和停止点**的请求。以已有的 CSV 导出功能为例。
+
+```text
+$ai-native-sdlc-single-chat
+修复空数据导出时缺少 CSV 表头的问题。
+保留接口和列顺序。
+补充空输入和非空输入的回归测试。
+本地验证通过后停止，汇报测试和审核记录。
 ```
 
-从已有证据支持的关口进入，按授权推进。完整流程包含需求意图、规格设计、构建（计划和代码两关）、验证、发布准备及运行回顾。构建自检、正式验收和实际部署分别记录。每个关口默认最多三次自动返工，必改项仍未关闭时由主聊天按停止条件交回。
+默认使用「平衡」。主聊天会安排实现和独立审核，在本地验证通过后汇报。遇到授权、证据或人工决策缺项时，会说明接续条件。
 
-| 资源预设 | 适用情况 |
+### 3. 在同一聊天继续
+
+| 你想做什么 | 可以怎么说 |
 | --- | --- |
-| 额度优先 | 精简上下文并复用已有证据 |
-| 平衡（默认） | 根据任务复杂度、影响和验证难度安排子代理 |
-| 质量优先 | 对关键路径投入更多分析和独立复核 |
+| 从上次暂停处接续 | 「继续当前任务」 |
+| 只看当前版本的审核结果 | 「只审核这一轮，不返工」 |
+| 为一个关口切换资源档 | 「编码用额度优先，结束后恢复平衡」 |
 
-资源预设与轻量、标准、严格风险等级独立。三档共享角色边界、必要测试、审核留档和放行条件。“性能优先”可用作资源档位“质量优先”的别名。详见[资源预设](skills/ai-native-sdlc-single-chat/references/presets.md)。
+解释代码和查询进度通常直接回答。再次安排开发时，同一聊天沿用已启用的 Skill 偏好。
 
-## 运行检查
+## 一轮开发与审核
 
-完整的执行与独立审核需要支持独立子代理的 Codex 环境。可选的只读候选与台账工具使用 Python 3.10+，仅依赖标准库。
+<img src="docs/images/workflow-zh.png" width="552" alt="主聊天派工，A 实现和自检，B 独立审核并留档。主聊天核对结论后安排返工、进入下一关或报告结果。">
+
+常规放行要求审核通过、适用必改项经复审核验关闭、审核记录落盘，并满足项目要求。每个关口或独立放行的切片默认允许首审后最多三次自动返工。达到授权终点、返工上限或需要人工决策时，主聊天报告结果和接续点。 [编排与接续](skills/ai-native-sdlc-single-chat/references/orchestration.md)
+
+完整流程涵盖需求意图、规格设计、构建（计划与实现）、验证、发布准备及运行回顾。可从有证据支持的关口开始。构建自检、正式验收和实际部署分别记录。 [阶段入口](skills/ai-native-sdlc-single-chat/SKILL.md)
+
+## 资源预设
+
+| 预设 | 适用情况 |
+| --- | --- |
+| 额度优先 | 精简交接，优先复用有效证据 |
+| 平衡（默认） | 日常开发，按任务复杂度与风险安排子代理 |
+| 质量优先 | 关键变更，给分析、反例和独立复核投入更多资源 |
+
+预设调整子代理资源投入。轻量、标准、严格三种风险等级决定需要做的检查。三档均保留角色隔离、必要测试、审核留档和授权边界。「性能优先」也可用作「质量优先」的资源档位别名。 [资源预设规则](skills/ai-native-sdlc-single-chat/references/presets.md)
+
+## 校验工具
+
+候选快照、任务状态、验收索引与证据台账可用可选的只读工具核对。工具使用 Python 3.10+ 和标准库。 [命令与示例](skills/ai-native-sdlc-single-chat/references/checks.md)
+
+维护者可以从仓库根目录运行回归测试。
 
 ```sh
-python -B -m unittest discover -s skills/ai-native-sdlc-single-chat/scripts -p "test_*.py"
+cd skills/ai-native-sdlc-single-chat
+python -B -m unittest discover -s scripts
 ```
 
-- [Skill 入口](skills/ai-native-sdlc-single-chat/SKILL.md)
-- [候选、状态和证据校验](skills/ai-native-sdlc-single-chat/references/checks.md)
-- [MIT 许可证](LICENSE)
+[MIT 许可证](LICENSE)
