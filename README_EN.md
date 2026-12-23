@@ -1,5 +1,7 @@
 # AI-native SDLC for Codex
 
+**2.0** defaults to fast mode and adapts review depth to risk. Reuse approved prototypes, parallelize independent work and review changes incrementally. [See the workflow rules](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+
 **One chat for software delivery, with independent implementation and review.**
 
 Set the goal, constraints, and stopping point. The main chat assigns implementation and tests to one subagent and sends the resulting candidate to a separate reviewer. Each review round records what was checked and which findings still need work.
