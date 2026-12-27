@@ -1,6 +1,6 @@
 # AI-native SDLC for Codex
 
-**2.0** 默认快速模式，按风险选择极速、快速、标准或严格流程。支持复用已确认原型、并行实现与增量复审。[查看规则](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.1** 仅使用 Codex，支持生成任务断点和交付前自检。 默认快速模式，按风险选择极速、快速、标准或严格流程。支持复用已确认原型、并行实现与增量复审。[查看规则](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **用一个聊天推进开发，让执行和审核各自独立。**
 
@@ -12,12 +12,12 @@
 
 ### 1. 安装
 
-把下面四行作为一条消息发给 **Codex**。示例固定到 `v1.0.0`。
+把下面四行作为一条消息发给 **Codex**。示例使用最新发布的主分支 `main`。
 
 ```text
 $skill-installer
 从 piktakk/AI-native-sdlc 安装
-版本 v1.0.0
+分支 main
 skills/ai-native-sdlc-single-chat
 ```
 

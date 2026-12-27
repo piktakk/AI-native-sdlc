@@ -1,6 +1,6 @@
 # AI-native SDLC for Codex
 
-**2.0** defaults to fast mode and adapts review depth to risk. Reuse approved prototypes, parallelize independent work and review changes incrementally. [See the workflow rules](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.1** Codex only, with task checkpoints and pre-review checks. It defaults to fast mode and adapts review depth to risk. Reuse approved prototypes, parallelize independent work and review changes incrementally. [See the workflow rules](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **One chat for software delivery, with independent implementation and review.**
 
@@ -12,12 +12,12 @@ Set the goal, constraints, and stopping point. The main chat assigns implementat
 
 ### 1. Install
 
-Send these four lines as one message in **Codex**. This example pins the install to `v1.0.0`.
+Send these four lines as one message in **Codex**. This example installs from the moving branch `main`.
 
 ```text
 $skill-installer
 Install from piktakk/AI-native-sdlc
-Use tag v1.0.0
+Use branch main
 skills/ai-native-sdlc-single-chat
 ```
 

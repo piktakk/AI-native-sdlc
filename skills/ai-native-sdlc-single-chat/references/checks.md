@@ -71,10 +71,16 @@ python -B TOOL check-evidence --spec spec.md --matrix plan.md --index index.json
 
 A 在规格或计划交接中列出完整范围，B 核对所有适用表格、正文、子项和映射后，主聊天固定索引原始字节摘要。解析范围外的正文不会自动成为条目。混合格式无法完整提取时，可人工编制 `{"spec_sha256":"〈规格摘要〉","items":[{"id":"B01","line":12,"anchor":"原文定位片段"}]}`，行号从 1 起算，片段应在该行只出现一次。人工索引省略 --matrix，由 B 对照规格逐项复核完整性。引用已核实的摘要，避免用待检查文件自行证明自身有效。仅验部分时按原台账规则重复指定 --acceptance-id，必须有范围依据。
 
-## 2.0 本地助手
+## 2.1 本地助手
 
 用 python -B 加本技能 scripts/flow2.py 路径。复用原工具，避免重复实现。均不得据退出码自动放行。
 - snapshot / resume 分别转发上文 freeze / resume 参数。结构化 resume 仅供原结构化记录，短模板直接读原文。
 - diff OLD.json NEW.json 比较两份已核来源的 freeze 清单，0 无差异，1 输出变更，范围变化人工核查。主控补判依赖与测试范围。
 - verify A.json B.json 汇总逐项测试回执，每文件如 {"candidate":"版本摘要","check":"lint","status":"PASS"}。不同版本、缺失或失败返回非零。主控先核预期检查集合及报告真实性。不会执行文件中的命令，不能替代 check-evidence 或实际测试。
 - note 路径/run.md 当前文件SHA256 "单行进展" 仅供唯一主控排除并发写入后追加，摘要过期拒绝。正文状态仍须同步更新。禁止填秘密。
+
+### 任务断点
+
+执行 python -B 加技能 scripts/checkpoint.py 路径及 TASK ASSIGNMENT STATE [标签=已有SHA256 ...]。例如 ADM DATA2 started。状态取 started、implemented、tested、review、blocked。工具仅输出一行 UTC 和摘要索引，不接收文件路径、不打开证据、不自动落盘、不验证摘要真实性。子代理把记录写进自己获准的本地交接，主控用已有 note 在唯一写入且核实可信路径后追加到本地 run.md。短任务复用已有记录即可。接续前重新核实原件，断点不能替代审核。
+
+本地记录仅存于可信且不受并发替换的位置。项目使用 .local/sdlc/ 时先核 git check-ignore 和 git ls-files，未忽略或已跟踪时改用仓库外私有记录，禁止重定向到不可信路径。提交前逐项排除 .local/sdlc/、项目经验 docs/sdlc/lessons.md、私有断点与原始证据。

@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1.0
+
+Single-chat workflow uses Codex only. Added path-free checkpoint records, pre-review regression checks, grouped UI delivery and project lessons. Existing review gates remain in force.
+
 ## v2.0.0
 
 - 新增四种流程模式、风险分级、合并交付模板及增量复审。

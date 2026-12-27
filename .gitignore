@@ -7,3 +7,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.zip
+
+/.local/sdlc/
+/docs/sdlc/lessons.md
