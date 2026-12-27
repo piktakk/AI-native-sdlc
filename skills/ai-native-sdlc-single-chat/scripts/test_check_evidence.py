@@ -45,21 +45,36 @@ class EvidenceContract(unittest.TestCase):
         }
 
     def verify(self, exit_code, detail=None, *, raw=None, scope=()):
-        self.evidence.write_text(raw if raw is not None else json.dumps(self.ledger, ensure_ascii=False), encoding="utf-8")
+        if isinstance(raw, bytes):
+            self.evidence.write_bytes(raw)
+        else:
+            self.evidence.write_text(raw if raw is not None else json.dumps(self.ledger, ensure_ascii=False), encoding="utf-8")
         before = self.spec.read_bytes(), self.evidence.read_bytes()
-        command = [sys.executable, str(SCRIPT), "--spec", str(self.spec), "--evidence", str(self.evidence),
+        command = [sys.executable, "-B", str(SCRIPT), "--spec", str(self.spec), "--evidence", str(self.evidence),
                    "--revision", REV]
         for item in scope:
             command.extend(("--acceptance-id", item))
         child = subprocess.run(command, timeout=10, capture_output=True, text=True, encoding="utf-8",
-                               env={**os.environ, "PYTHONUTF8": "1"})
+                               env={**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1252:strict"})
         self.assertEqual(exit_code, child.returncode, child.stdout + child.stderr)
         self.assertEqual(before, (self.spec.read_bytes(), self.evidence.read_bytes()), "the check must be read-only")
+        self.assertEqual(child.stderr if exit_code == 0 else child.stdout, "")
         if detail:
             self.assertIn(detail, child.stdout if exit_code == 0 else child.stderr)
 
     def test_green_manual_and_automated(self):
         self.verify(0, "6 recorded pass(es)")
+
+    def test_utf8_bom_crlf_and_chinese_diagnostic(self):
+        self.spec = self.spec.with_name("验收规格.md")
+        self.evidence = self.evidence.with_name("验收台账.json")
+        spec = SPEC.replace("\n", "\r\n").encode("utf-8-sig")
+        self.spec.write_bytes(spec)
+        self.ledger["spec_sha256"] = hashlib.sha256(spec).hexdigest()
+        self.ledger["results"][0]["evidence"] = "本地合成记录"
+        ledger = json.dumps(self.ledger, ensure_ascii=False, indent=2).replace("\n", "\r\n").encode("utf-8-sig")
+        self.verify(0, "6 recorded pass(es)", raw=ledger)
+        self.verify(2, "unknown --acceptance-id values: 未知编号", scope=("未知编号",), raw=ledger)
 
     def test_chapter_style_partial_proof_does_not_pass(self):
         self.ledger["results"] = [self.ledger["results"][2]]

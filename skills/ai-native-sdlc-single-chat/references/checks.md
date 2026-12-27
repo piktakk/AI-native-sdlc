@@ -1,10 +1,33 @@
-# 只读核对工具
+# 本地核对工具
 
-主聊天按需使用 [sdlc.py](../scripts/sdlc.py)。只读检查，结果发往标准输出，调用方在获准路径保存需要归档的 JSON。示例从项目根执行，`TOOL` 代表安装目录下的 `scripts/sdlc.py`，使用 Python 3.10+ 和 UTF-8。建议 Windows 使用 PowerShell 7 的 `Set-Content -Encoding utf8` 保存 JSON。0 表示所选机械检查一致，1 表示不一致或仍需核对，2 表示输入有误。解释性输出和摘要不代表放行。
+按需使用 [sdlc.py](../scripts/sdlc.py)，命令示例在项目根执行。`TOOL` 指安装目录下的 `scripts/sdlc.py`，使用 Python 3.10+。默认只读，`flow2.py note` 除外。0 为机械检查一致或定位命令已完成，1 为不一致或仍需核对，2 为输入有误或旧记录须人工恢复。主聊天按[放行依据](workflow.md#关口放行依据)核对原件和授权后决定下一步。
+
+## Windows UTF-8 管道
+
+数据输出和诊断分别走 stdout 与 stderr。结构化状态、快照、度量和回执可按 UTF-8 读取，输入文本接受 UTF-8 BOM 和 CRLF。旧记录定位输出为文本。PowerShell 主机也需按 UTF-8 解码原生命令输出。以结构化 run.md 为例，按实际安装路径替换下列 `$SdlcTool`。
+
+```powershell
+$SdlcTool = 'path/to/scripts/sdlc.py'
+$PreviousOutputEncoding = [Console]::OutputEncoding
+try {
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $SdlcStateOutput = python -B $SdlcTool status --run run.md
+    $SdlcExit = $LASTEXITCODE
+    if ($SdlcExit -eq 0) {
+        $SdlcStateOutput | ConvertFrom-Json
+    }
+} finally {
+    [Console]::OutputEncoding = $PreviousOutputEncoding
+}
+```
+
+保存需要归档的输出时，成功后用 `Set-Content -Encoding UTF8` 写入获准路径，用 `Get-Content -Encoding UTF8` 读取。不同 PowerShell 版本可能写出不同的 BOM 和换行。摘要对最终保存的原始字节计算。保持 JSON 输出与错误流分离。
 
 ## 当前状态
 
-轻量任务直接沿用[编排记录](../assets/run-state.md)。已有自由文本使用 `status` 只读定位页首，存在歧义时回查原件。长任务可把 run.md 的当前状态区替换为唯一的 `sdlc-state` JSON 围栏，历史事件继续追加。主聊天只更新这一个状态区。下例为待修改时的字段示意，尖括号内容按原件填入。
+轻量任务直接沿用[编排记录](../assets/run-state.md)。对已有自由文本，`status --run run.md` 返回 0，只摘录带行号的首部最多 16 行、尾部最多 8 行，每行最多 180 字符。`resume --run run.md --root .` 和 flow2 对应别名提供同样线索，并返回 2。可能冲突及无法判定时的提示均要求回查原件。页首可能较新，历史记录也可能带着更新的暂停指令。工具仅定位，须人工核对当前适用的任务、授权和最新审核。旧文本的 `check-gate` 返回非零，原件保持原样。重复、未闭合或无效的结构化块按输入错误处理。
+
+需要结构化状态时，可在当前状态区使用唯一的 `sdlc-state` JSON 围栏，余下历史按原样追加。主聊天只更新这一个状态区。下例为待修改时的字段示意，尖括号内容按原件填入。
 
 ```sdlc-state
 {
@@ -71,16 +94,45 @@ python -B TOOL check-evidence --spec spec.md --matrix plan.md --index index.json
 
 A 在规格或计划交接中列出完整范围，B 核对所有适用表格、正文、子项和映射后，主聊天固定索引原始字节摘要。解析范围外的正文不会自动成为条目。混合格式无法完整提取时，可人工编制 `{"spec_sha256":"〈规格摘要〉","items":[{"id":"B01","line":12,"anchor":"原文定位片段"}]}`，行号从 1 起算，片段应在该行只出现一次。人工索引省略 --matrix，由 B 对照规格逐项复核完整性。引用已核实的摘要，避免用待检查文件自行证明自身有效。仅验部分时按原台账规则重复指定 --acceptance-id，必须有范围依据。
 
-## 2.1 本地助手
+## 本地助手
 
-用 python -B 加本技能 scripts/flow2.py 路径。复用原工具，避免重复实现。均不得据退出码自动放行。
-- snapshot / resume 分别转发上文 freeze / resume 参数。结构化 resume 仅供原结构化记录，短模板直接读原文。
-- diff OLD.json NEW.json 比较两份已核来源的 freeze 清单，0 无差异，1 输出变更，范围变化人工核查。主控补判依赖与测试范围。
-- verify A.json B.json 汇总逐项测试回执，每文件如 {"candidate":"版本摘要","check":"lint","status":"PASS"}。不同版本、缺失或失败返回非零。主控先核预期检查集合及报告真实性。不会执行文件中的命令，不能替代 check-evidence 或实际测试。
-- note 路径/run.md 当前文件SHA256 "单行进展" 仅供唯一主控排除并发写入后追加，摘要过期拒绝。正文状态仍须同步更新。禁止填秘密。
+用 `python -B` 加安装目录中的 [flow2.py](../scripts/flow2.py) 路径。下面用 `FLOW` 指代该脚本。
+
+- `snapshot`、`resume` 分别转发上文 `freeze`、`resume`。自由文本的 resume 显示首尾提示后返回 2。
+- `diff OLD.json NEW.json` 比对两份已核来源的清单。0 表示涉及文件无变更，1 输出文件变更，2 表示输入有误或范围、声明删除、复跑文件变动须人工核查。
+- `note 路径/run.md 当前文件SHA256 "单行进展"` 仅供主聊天在可信路径、确认唯一写入后追加。参数为非空可打印文本，最多 500 字符。摘要过期时拒绝。历史备注追加后，当前状态仍按原流程更新。禁止填秘密。
+
+### 测试回执
+
+每份回执是 UTF-8 JSON 对象，例如 `{"candidate":"s2-03","check":"单测","status":"PASS"}`。从固定候选和适用测试计划取预期值。
+
+```text
+python -B FLOW verify lint.json 单测.json --candidate s2-03 --expect-check lint --expect-check 单测
+```
+
+候选必须为非空字符串，按原值精确匹配。检查名必须为非空字符串，去首尾空白后比较。每个报告路径和检查名只用一次，报告里的重复 JSON 键视为输入失效。报告缺失、结构或字段无效、候选不符、状态非 `PASS` 或有额外检查均返回 1。提供 `--expect-check` 时也核查缺少通过回执的预期项，按每项重复给参数。传空白或重复参数值返回 2。原 `verify lint.json 单测.json` 仍可用，核查所给回执来自同一候选，省略预期清单时整项遗漏无法发现。stdout 每个报告一个 `[路径, "PASS" 或 "INCOMPLETE"]` JSON 行，具体诊断走 stderr。核对结果只对应所给回执，实际测试、台账覆盖与证据真实性仍须核原件。
 
 ### 任务断点
 
-执行 python -B 加技能 scripts/checkpoint.py 路径及 TASK ASSIGNMENT STATE [标签=已有SHA256 ...]。例如 ADM DATA2 started。状态取 started、implemented、tested、review、blocked。工具仅输出一行 UTC 和摘要索引，不接收文件路径、不打开证据、不自动落盘、不验证摘要真实性。子代理把记录写进自己获准的本地交接，主控用已有 note 在唯一写入且核实可信路径后追加到本地 run.md。短任务复用已有记录即可。接续前重新核实原件，断点不能替代审核。
+有恢复需要时，在主交接留任务、原指派、状态、必要摘要与原件定位。可用 `python -B CHECKPOINT T1 A2 started`，`CHECKPOINT` 指 [checkpoint.py](../scripts/checkpoint.py)。通用参数为 `TASK ASSIGNMENT STATE [标签=已有SHA256 ...]`，状态可用 started、implemented、tested、review、blocked。脚本只输出含 UTC 和摘要的一行 JSON，文件路径写在获准交接中。摘要引用恢复前按原件重核。
 
-本地记录仅存于可信且不受并发替换的位置。项目使用 .local/sdlc/ 时先核 git check-ignore 和 git ls-files，未忽略或已跟踪时改用仓库外私有记录，禁止重定向到不可信路径。提交前逐项排除 .local/sdlc/、项目经验 docs/sdlc/lessons.md、私有断点与原始证据。
+短进展可用 `note` 追加。断点超过 500 字符时，把完整记录留在执行交接，主聊天用短备注记录任务、原指派、状态、完整原件路径与完整 SHA-256。保留完整标识、意见编号与摘要。短任务可直接沿用已有记录。本地记录要保存于可信且无并发替换的位置。若用 `.local/sdlc/`，先核 `git check-ignore` 与 `git ls-files`；路径未忽略或被跟踪时用仓库外私有位置。提交范围排除私有断点、原始证据和本地项目经验。
+
+## 可选度量
+
+需要比较流程效率时，从已授权的交接和实测记录补一份 UTF-8 JSONL。每行是一项任务或独立切片。所用分类在比较期间保持一致。一组以 `kind/risk/environment/workflow/mode/preset` 区分，比较同一类、相同风险与环境下的各版本、模式或预设。工具只读指定文件。
+
+```text
+python -B TOOL metrics --input summary.jsonl
+```
+
+下列为合成示例，`-` 表示未切片，`0` 为已实测的零，`null` 和省略字段为未知。
+
+```jsonl
+{"task":"T1","slice":"-","kind":"UI修复","risk":"常规","environment":"Windows","workflow":"2.2","mode":"快速","preset":"平衡","elapsed_s":90,"waiting_s":0,"first_review":"pass","usage":{"value":500,"unit":"tokens"},"cost":{"value":0.02,"unit":"USD"}}
+{"task":"T2","slice":"-","kind":"UI修复","risk":"常规","environment":"Windows","workflow":"2.2","mode":"快速","preset":"平衡","elapsed_s":110,"waiting_s":null,"first_review":"changes","usage":{"value":2,"unit":"requests"},"cost":{"value":0.15,"unit":"CNY"}}
+```
+
+前八项标识都是必填的非空字符串。可填首个可用结果、总耗时和等待秒数 `first_usable_s/elapsed_s/waiting_s`，非负整数 `assignments/reworks/checks_run/checks_reused/missed_issues`，以及 `first_review` 的 `pass/changes/blocked`。用量和费用为 `{"value": 数值, "unit": "单位"}`，时长、用量、费用均须为有限非负数。每对 `task/slice` 只出现一次。无效行或重复条目带行号报错，退出 2。
+
+输出按组列样本数、已知／缺失数、数值中位数与首审结果计数。示例中总耗时中位数为 100 秒，等待有 1 条实测 0 秒和 1 条未知。tokens 与 requests、USD 与 CNY 各自汇总。可见用量的单位还应采用一致的计量口径。样本不足就报告数量及缺失情况，费用以可见实测为依据。

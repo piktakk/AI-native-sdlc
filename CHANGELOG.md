@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.2.0
+
+- 为旧自由文本记录提供带行号的首尾定位和冲突提示。旧记录的恢复命令需要人工核对并返回非零。
+- 本地校验工具支持 UTF-8 管道。回执校验可绑定候选和预期检查集合，发现重复、无效和缺失回执。
+- 精简快速模式的交接，明确三档资源选模、压缩恢复与断点留存。保留严格审核要求。
+- 增加可选的同类任务度量，并更新双语安装与回退说明。
+
 ## v2.1.0
 
 Single-chat workflow uses Codex only. Added path-free checkpoint records, pre-review regression checks, grouped UI delivery and project lessons. Existing review gates remain in force.

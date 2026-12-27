@@ -2,7 +2,10 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
@@ -27,11 +30,22 @@ class Fixture(unittest.TestCase):
         return path
 
     def cli(self, expected, *args):
+        return "".join(self.cli_channels(expected, *args))
+
+    def cli_channels(self, expected, *args):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             status = sdlc.main(list(map(str, args)))
         self.assertEqual(expected, status, (out.getvalue(), err.getvalue()))
-        return out.getvalue() + err.getvalue()
+        return out.getvalue(), err.getvalue()
+
+    def run_cli(self, script, expected, *args):
+        process = subprocess.run(
+            [sys.executable, "-B", Path(sdlc.__file__).with_name(script), *map(str, args)],
+            capture_output=True, env={**os.environ, "PYTHONIOENCODING": "gbk"}, check=False,
+        )
+        self.assertEqual(expected, process.returncode, (process.stdout, process.stderr))
+        return process.stdout.decode("utf-8"), process.stderr.decode("utf-8")
 
 
 class CandidateTests(Fixture):
@@ -213,6 +227,153 @@ class CandidateTests(Fixture):
         self.write("run.md", "# legacy\nold state")
         self.assertIn("legacy", self.cli(0, "status", "--run", self.run))
         self.cli(2, "resume", "--run", self.run, "--root", self.root)
+
+    def test_malformed_structured_state_does_not_fall_back_to_legacy(self):
+        opener = sdlc.MARK + "sdlc-state\n"
+        body = json.dumps(self.state)
+        valid = opener + body + "\n" + sdlc.MARK + "\n"
+        for bad in (
+            valid + valid,
+            valid + sdlc.MARK + " sdlc-state\n{}\n",
+            opener + body,
+            opener + "{invalid}\n" + sdlc.MARK,
+            opener + "{}\n" + sdlc.MARK,
+            opener + body[:-1] + ',"task":"other"}\n' + sdlc.MARK,
+            sdlc.MARK + " sdlc-state\n{}\n" + sdlc.MARK,
+            "~~~sdlc-state\n{}\n~~~",
+        ):
+            self.write("run.md", bad)
+            for action in ("status", "resume", "check-gate"):
+                with self.subTest(content=bad[:50], action=action):
+                    root_args = () if action == "status" else ("--root", self.root)
+                    out, err = self.cli_channels(2, action, "--run", self.run, *root_args)
+                    self.assertFalse(out)
+                    self.assertIn("Input error:", err)
+
+    def test_non_finite_numbers_are_rejected_before_state_output(self):
+        opener = sdlc.MARK + "sdlc-state\n"
+        body = json.dumps(self.state)[:-1]
+        for token in ("NaN", "Infinity", "-Infinity", "1e400", "-1e400"):
+            self.write("run.md", opener + body + f', "cost": {token}' + "}\n" + sdlc.MARK)
+            before = sha(self.run)
+            for action in ("status", "resume", "check-gate"):
+                with self.subTest(token=token, action=action):
+                    root_args = () if action == "status" else ("--root", self.root)
+                    out, err = self.cli_channels(2, action, "--run", self.run, *root_args)
+                    self.assertFalse(out)
+                    self.assertIn("Input error:", err)
+                    self.assertIn(token, err)
+                    self.assertEqual(sha(self.run), before)
+
+    def test_bom_and_crlf_state_cli_streams(self):
+        self.state["task"] = "𠮷课"
+        self.state["review"]["task"] = self.state["task"]
+        self.state["cost"] = 1.25
+        state_json = json.dumps(self.state, ensure_ascii=False, indent=2)
+        payload = "\n".join((sdlc.MARK + "sdlc-state", state_json, sdlc.MARK, "")).replace("\n", "\r\n")
+        path = self.root / "𠮷课的记录.md"
+        for encoding in ("utf-8", "utf-8-sig"):
+            with self.subTest(encoding=encoding):
+                path.write_bytes(payload.encode(encoding))
+                before = sha(path)
+                out, err = self.run_cli("sdlc.py", 0, "resume", "--run", path, "--root", self.root)
+                state = json.loads(out)
+                self.assertEqual(state["task"], self.state["task"])
+                self.assertEqual(state["candidate"], self.state["candidate"])
+                self.assertEqual(state["cost"], self.state["cost"])
+                self.assertIn("Recorded references consistent.", err)
+                self.assertEqual(sha(path), before)
+        out, err = self.run_cli("sdlc.py", 2, "status", "--run", self.root / "未找到𠮷.md")
+        self.assertFalse(out)
+        self.assertIn("未找到𠮷.md", err)
+
+
+class LegacyTests(Fixture):
+    def test_pending_head_and_body_pause(self):
+        prefix = ["# 任务", "## 当前状态", "- 严格级。01-intent v1 待执行，无返工。"]
+        middle = ["日常记录"] * 30
+        tail = ["- 03-code 需修改，首轮返工 1/3。", "- 2020-01-02 开发暂停。T1 尚未核收。"]
+        path = self.write("记录.md", "\n".join(prefix + middle + tail) + "\n")
+        before = sha(path)
+        stdout, stderr = self.cli_channels(0, "status", "--run", path)
+        self.assertIn("3: " + prefix[-1], stdout)
+        self.assertIn("35: " + tail[-1], stdout)
+        self.assertIn("possible conflict", stderr)
+        self.assertIn("gate at lines 3 and 34", stderr)
+        self.assertIn("status at lines 3 and 35", stderr)
+        self.assertIn("the head may be newer", stderr)
+        for script in ("sdlc.py", "flow2.py"):
+            with self.subTest(script=script):
+                out, err = self.run_cli(script, 2, "resume", "--run", path, "--root", self.root)
+                self.assertEqual(stdout.splitlines(), out.splitlines())
+                self.assertEqual(stderr.splitlines(), err.splitlines())
+        self.cli(2, "check-gate", "--run", path, "--root", self.root)
+        self.assertEqual(sha(path), before)
+
+    def test_newer_head_and_archived_tail(self):
+        path = self.write("run.md", "# 最近记录\n- 2020-01-02 当前状态 **已完成**。\n"
+                          "## 历史\n- 状态：待审核\n")
+        out, err = self.cli_channels(2, "resume", "--run", path, "--root", self.root)
+        self.assertIn("2: - 2020-01-02 当前状态 **已完成**。", out)
+        self.assertIn("4: - 状态：待审核", out)
+        self.assertIn("status at lines 2 and 4", err)
+        self.assertIn("the head may be newer", err)
+
+    def test_adjacent_status_fields_conflict_regardless_of_excerpt_split(self):
+        cases = (
+            ("当前状态：通过\n当前状态：暂停\n## 说明\n略\n略\n", "lines 1 and 2"),
+            ("# 档案\n略\n略\n略\n当前状态：通过\n当前状态：暂停\n", "lines 5 and 6"),
+            ("当前状态：通过；状态：暂停\n", "line 1"),
+        )
+        for content, location in cases:
+            with self.subTest(location=location):
+                path = self.write("run.md", content)
+                _, err = self.cli_channels(2, "resume", "--run", path, "--root", self.root)
+                self.assertIn("possible conflict in status at " + location, err)
+
+    def test_manual_confirmation_and_direct_pause_request_are_conflict_clues(self):
+        for clue in ("当前状态：待人工确认", "用户要求暂停。"):
+            path = self.write("run.md", "当前状态：待执行\n" + clue + "\n")
+            before = sha(path)
+            for action, expected in (("status", 0), ("resume", 2), ("check-gate", 2)):
+                with self.subTest(clue=clue, action=action):
+                    root_args = () if action == "status" else ("--root", self.root)
+                    out, err = self.cli_channels(expected, action, "--run", path, *root_args)
+                    if action == "check-gate":
+                        self.assertFalse(out)
+                        self.assertIn("Input error:", err)
+                    else:
+                        self.assertIn("2: " + clue, out)
+                        self.assertIn("possible conflict in status at lines 1 and 2", err)
+                    self.assertEqual(sha(path), before)
+
+    def test_only_historical_or_incomplete_fields_remain_unresolved(self):
+        for content in (
+            "# 任务\n## 历史\n- 01-intent 待执行\n- 03-code 通过\n",
+            "# 任务\n- 当前状态：",
+            "当前关口：03-code\n## 历史\n关口：03-code\n",
+            "当前状态：待执行\n开发未暂停。用户未要求暂停。\n",
+            "当前状态：待执行\n并非用户要求暂停。\n",
+            "",
+        ):
+            with self.subTest(content=content):
+                path = self.write("run.md", content)
+                _, err = self.cli_channels(2, "resume", "--run", path, "--root", self.root)
+                self.assertIn("current status cannot be determined", err)
+                self.assertNotIn("possible conflict", err)
+
+    def test_excerpt_is_bounded_without_gaps_in_short_records(self):
+        short = self.write("short.md", "\n".join("进度" for _ in range(24)))
+        out, _ = self.cli_channels(0, "status", "--run", short)
+        self.assertEqual([f"{i}: 进度" for i in range(1, 25)], out.splitlines()[2:18] + out.splitlines()[19:])
+
+        long_line = "旧" * 600 + "最近线索"
+        path = self.write("long.md", "\n".join([long_line] * 100))
+        out, _ = self.cli_channels(0, "status", "--run", path)
+        self.assertLess(len(out), 5000)
+        self.assertNotIn("50: ", out)
+        self.assertIn("100: 旧", out)
+        self.assertTrue(out.splitlines()[-1].endswith("最近线索"))
 
 
 class MatrixTests(Fixture):

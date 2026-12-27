@@ -1,10 +1,10 @@
 # AI-native SDLC for Codex
 
-**2.1** 仅使用 Codex，支持生成任务断点和交付前自检。 默认快速模式，按风险选择极速、快速、标准或严格流程。支持复用已确认原型、并行实现与增量复审。[查看规则](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.2** 仅使用 Codex。默认快速模式，按改动风险选择极速、快速、标准或严格。 [自适应流程](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **用一个聊天推进开发，让执行和审核各自独立。**
 
-你给出目标、约束和停止点。主聊天安排执行代理实现和自检，交给独立审核代理核对同一候选版本。每轮结论都留档，便于查看改了什么、测了什么、还有哪些问题。
+给出目标、约束和停止点。快速模式下，A 一次交付简版设计、实现和测试结果，独立 B 审核同一候选。已有工单即可承载目标、验收和证据引用，执行与审核分别留档。
 
 [English](README_EN.md) · [快速上手](#快速上手) · [安装指南](docs/installation.md) · [完整示例](examples/csv-export.md)
 
@@ -51,7 +51,7 @@ CSV 空数据导出时保留表头。
   <img src="docs/images/workflow-zh.png" width="520" alt="主聊天确认范围并派工。A 实现和自检，B 独立审核并留档。主聊天核对放行依据后，安排返工、推进下一关或报告结果。">
 </p>
 
-从有证据支持的关口开始，按授权走到你指定的终点。常规放行需要独立审核通过、适用必改项经核验关闭，并保留审核和验证记录。每关或每个独立放行的切片默认最多自动返工三次。达到终点、补救无效或需要你决策时，主聊天会说明结果、未验证项和接续条件。 [阶段与入口](skills/ai-native-sdlc-single-chat/SKILL.md) · [放行与复审规则](skills/ai-native-sdlc-single-chat/references/orchestration.md)
+从有证据支持的关口开始，按授权走到你指定的终点。常规放行需要独立审核通过、适用必改项经核验关闭，并保留审核和验证记录。每关或每个独立放行的切片默认最多自动返工三次。严格变更保留适用的逐关审核。达到终点、补救无效或需要你决策时，主聊天会说明结果、未验证项和接续条件。 [阶段与入口](skills/ai-native-sdlc-single-chat/SKILL.md) · [放行与复审规则](skills/ai-native-sdlc-single-chat/references/orchestration.md)
 
 ## 资源预设
 
@@ -65,14 +65,13 @@ CSV 空数据导出时保留表头。
 
 ## 环境与校验
 
-完整流程需要支持独立子代理的 Codex 环境。候选快照、任务状态和证据台账可用可选的只读工具核对，工具使用 Python 3.10+ 和标准库。 [校验命令与示例](skills/ai-native-sdlc-single-chat/references/checks.md)
+完整流程需要支持独立子代理的 Codex 环境。可选工具使用 Python 3.10+ 和标准库，支持 UTF-8 管道、回执核对及同类任务度量。旧记录可只读定位首尾，恢复依据由主聊天核对原件。 [校验命令与示例](skills/ai-native-sdlc-single-chat/references/checks.md)
 
 <details>
 <summary>从仓库根目录运行回归测试</summary>
 
 ```sh
-cd skills/ai-native-sdlc-single-chat
-python -B -m unittest discover -s scripts
+python -B -m unittest discover -s skills/ai-native-sdlc-single-chat/scripts
 ```
 
 </details>

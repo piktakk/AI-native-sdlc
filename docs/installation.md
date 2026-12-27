@@ -2,9 +2,13 @@
 
 [English](#installation-and-updates) · [返回快速上手](../README.md#快速上手)
 
+本指南适用于 2.2。全流程需要支持独立子代理的 Codex。可选本地工具使用 Python 3.10+ 与 UTF-8。
+
+默认快速流程由 A 一次交付简版设计、实现和自测，独立 B 审核同一候选。子代理资源预设为平衡（默认）、额度优先和质量优先，各档均保留适用的审核和验收要求。 [资源预设](../README.md#资源预设)
+
 ## 通过 Codex 安装
 
-在 Codex 聊天中把以下内容作为一条消息发送。示例使用最新发布的主分支 `main`。
+把四行作为一条消息发送至 Codex。`main` 会随仓库更新。需要复现固定版本时，使用已核实的发布提交。
 
 ```text
 $skill-installer
@@ -15,14 +19,18 @@ skills/ai-native-sdlc-single-chat
 
 ## 手动安装与更新
 
-1. [下载 main 源码 ZIP](https://github.com/piktakk/AI-native-sdlc/archive/refs/heads/main.zip)并解压。
-2. 找到 `skills/ai-native-sdlc-single-chat`，复制整个目录到下面其中一个位置。用户级为 `~/.agents/skills/`，项目级为项目根目录的 `.agents/skills/`。目标目录形如 `.agents/skills/ai-native-sdlc-single-chat/SKILL.md`。
-3. 如果已有同名 Skill，先定位旧副本，在原位置更新。确认自定义修改已备份，避免在多个位置重复安装。
-4. 在项目聊天输入 `$`，查看是否出现 `ai-native-sdlc-single-chat`。如未出现，重启 Codex 并检查 `SKILL.md` 是否多嵌套了一层目录。 [Codex Skill 查找位置](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+1. [下载 main 源码 ZIP](https://github.com/piktakk/AI-native-sdlc/archive/refs/heads/main.zip)并解压，从中定位 `skills/ai-native-sdlc-single-chat`。
+2. 首次安装时将整个目录复制到用户级 `~/.agents/skills/` 或项目级 `.agents/skills/`。已有安装先查 Codex 实际加载的入口。确认在途写入已停止并保存接续点，把旧目录和自定义修改完整备份到 Codex 扫描范围外，再原位更新。避免同时加载同名副本。
+3. 对照源目录核对安装目录的文件集合及逐文件 SHA-256。打开项目聊天输入 `$`，检查 Skill 可见、`SKILL.md` 标为 2.2，执行 `python -B <实际安装路径>/scripts/sdlc.py --help`。路径含空格时给脚本路径加引号。如未发现 Skill，检查目录层级并重启 Codex。 [查找位置](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+4. 需要回退时，暂停相关指派，把已更新目录移出扫描范围，从完整备份还原到原位置，重新核对文件集合、摘要和入口。项目中的任务记录、交接和候选照原流程接续。旧自由文本可用 `status` 只读定位，`resume` 给出线索并返回非零，按原件人工恢复。 [核对工具](../skills/ai-native-sdlc-single-chat/references/checks.md#当前状态)
 
 ## Installation and updates
 
-Send the following as one message in Codex.
+This guide covers 2.2. The full workflow requires Codex with separate subagent contexts. The optional local tools use Python 3.10+ and UTF-8.
+
+Fast is the default workflow. A delivers a short design, the implementation, and test results in one assignment. An independent B reviews the same candidate. The subagent resource presets are balanced (default), quota priority, and quality priority. Each keeps the applicable review and acceptance requirements. [Resource presets](../README_EN.md#resource-presets)
+
+Send these four lines as one message in Codex. The `main` branch moves with the repository. Use a verified release commit when you need to reproduce a specific version.
 
 ```text
 $skill-installer
@@ -31,8 +39,9 @@ Use branch main
 skills/ai-native-sdlc-single-chat
 ```
 
-For manual installation, [download the main source ZIP](https://github.com/piktakk/AI-native-sdlc/archive/refs/heads/main.zip) and extract it. Copy the entire `skills/ai-native-sdlc-single-chat` folder into `~/.agents/skills/` for user-wide use, or into `.agents/skills/` at the project root. If you already installed the skill, back up any customizations and update the existing copy to avoid duplicate entries.
-
-Type `$` in the target project chat and look for `ai-native-sdlc-single-chat`. If it is missing, restart Codex and check that the installed folder contains `SKILL.md` directly. [Official discovery guide](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+1. [Download the main source ZIP](https://github.com/piktakk/AI-native-sdlc/archive/refs/heads/main.zip), extract it, and locate `skills/ai-native-sdlc-single-chat`.
+2. For a fresh install, copy the whole directory to `~/.agents/skills/` for user-wide use or `.agents/skills/` at the project root. For an update, locate the active installation first. Confirm that active writers have stopped, save the resumption point, and back up the full directory and any customizations outside Codex's discovery paths. Update in place and keep one active copy.
+3. Compare the installed file set and per-file SHA-256 hashes with the source. Open the project chat, type `$`, check that the skill appears and that `SKILL.md` identifies 2.2, and run `python -B <actual-install-path>/scripts/sdlc.py --help`. Quote the script path if it contains spaces. If the skill is missing, check the directory nesting and restart Codex. [Discovery guide](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+4. To roll back, pause the relevant assignments, move the updated directory outside the discovery paths, and restore the full backup to the original location. Recheck the file set, hashes, and skill entry. Resume using the project's existing task records, handoffs, and candidates. For legacy free-text records, `status` shows read-only excerpts, while `resume` provides clues and exits nonzero for manual recovery. [Check commands](../skills/ai-native-sdlc-single-chat/references/checks.md#当前状态)
 
 [Back to Quick start](../README_EN.md#quick-start)

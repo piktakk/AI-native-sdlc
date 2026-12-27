@@ -30,6 +30,13 @@ class InputError(ValueError):
     pass
 
 
+def configure_utf8_output():
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
 def strip_inline_comments(line, number):
     """Strip same-line comments while preserving escaped text and code spans."""
     visible = []
@@ -140,6 +147,14 @@ def unique_object(pairs):
     return obj
 
 
+def decode_json(text, *, parse_float=float):
+    def invalid_constant(value):
+        raise InputError(f"invalid JSON number: {value}")
+
+    return json.loads(text, object_pairs_hook=unique_object,
+                      parse_constant=invalid_constant, parse_float=parse_float)
+
+
 def is_text(value):
     return isinstance(value, str) and bool(value.strip())
 
@@ -197,7 +212,7 @@ def indexed_ids(spec, path, approved_hash, matrix=None):
     data = path.read_bytes()
     if not is_text(approved_hash) or hashlib.sha256(data).hexdigest() != approved_hash.lower():
         raise InputError("index SHA-256 must match the independently approved mapping")
-    index = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique_object)
+    index = decode_json(data.decode("utf-8-sig"))
     if not isinstance(index, dict) or index.get("spec_sha256") != hashlib.sha256(spec).hexdigest():
         raise InputError("index points to a different spec SHA-256")
     if matrix or "matrix_sha256" in index:
@@ -226,7 +241,7 @@ def indexed_ids(spec, path, approved_hash, matrix=None):
 
 
 def load_ledger(path, pattern=ACCEPTANCE_ID):
-    data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object)
+    data = decode_json(path.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict) or not is_text(data.get("revision")):
         raise InputError("evidence must be a JSON object with a nonempty revision")
     digest = data.get("spec_sha256")
@@ -254,6 +269,7 @@ def load_ledger(path, pattern=ACCEPTANCE_ID):
 
 
 def main(argv=None):
+    configure_utf8_output()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", type=Path, required=True)
     parser.add_argument("--evidence", type=Path, required=True)

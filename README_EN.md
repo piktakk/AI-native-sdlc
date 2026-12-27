@@ -1,10 +1,10 @@
 # AI-native SDLC for Codex
 
-**2.1** Codex only, with task checkpoints and pre-review checks. It defaults to fast mode and adapts review depth to risk. Reuse approved prototypes, parallelize independent work and review changes incrementally. [See the workflow rules](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.2** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **One chat for software delivery, with independent implementation and review.**
 
-Set the goal, constraints, and stopping point. The main chat assigns implementation and tests to one subagent and sends the resulting candidate to a separate reviewer. Each review round records what was checked and which findings still need work.
+Set the goal, constraints, and stopping point. In fast mode, A delivers a short design, the implementation, and test results in one assignment. An independent B reviews the same candidate. Keep the goal, acceptance criteria, and references in the existing issue if available, with separate records for implementation and review.
 
 [简体中文](README.md) · [Quick start](#quick-start) · [Installation guide](docs/installation.md#installation-and-updates) · [Worked example](examples/csv-export.md)
 
@@ -51,7 +51,7 @@ The same chat retains the active skill preference. Code explanations and status 
   <img src="docs/images/workflow-en.png" width="520" alt="The main chat sets scope and assigns work. A implements and tests the candidate. B reviews it independently and records findings. The main chat checks the evidence and decides whether to request rework, advance, or report and stop.">
 </p>
 
-Work starts at the gate supported by existing evidence and proceeds to the endpoint you authorize. The ordinary approval path requires a recorded independent pass, verified closure of required fixes, and supporting evidence. The default limit is three automatic rework attempts per gate or independently approved work slice. The main chat reports the outcome, verification gaps, and how to resume when it reaches the endpoint, exhausts the available retries, or needs a decision. [Skill and stages](skills/ai-native-sdlc-single-chat/SKILL.md) · [Orchestration rules](skills/ai-native-sdlc-single-chat/references/orchestration.md)
+Work starts at the gate supported by existing evidence and proceeds to the endpoint you authorize. The ordinary approval path requires a recorded independent pass, verified closure of required fixes, and supporting evidence. The default limit is three automatic rework attempts per gate or independently approved work slice. Strict changes retain each applicable review gate. The main chat reports the outcome, verification gaps, and how to resume when it reaches the endpoint, exhausts the available retries, or needs a decision. [Skill and stages](skills/ai-native-sdlc-single-chat/SKILL.md) · [Orchestration rules](skills/ai-native-sdlc-single-chat/references/orchestration.md)
 
 ## Resource presets
 
@@ -65,14 +65,13 @@ All presets preserve role separation and approval requirements. Task risk determ
 
 ## Requirements and checks
 
-The full workflow requires Codex with separate subagent contexts. The optional read-only tools check snapshots, task state, and acceptance evidence using Python 3.10+ and its standard library. Workflow references and templates are written in Chinese. [Check commands](skills/ai-native-sdlc-single-chat/references/checks.md)
+The full workflow requires Codex with separate subagent contexts. Optional tools use Python 3.10+ and its standard library. They support UTF-8 pipes, test receipt checks, and metrics for comparable tasks. The main chat checks the original records when resuming from a read-only excerpt of a legacy record. Workflow references and templates are written in Chinese. [Check commands](skills/ai-native-sdlc-single-chat/references/checks.md)
 
 <details>
 <summary>Run regression tests from the repository root</summary>
 
 ```sh
-cd skills/ai-native-sdlc-single-chat
-python -B -m unittest discover -s scripts
+python -B -m unittest discover -s skills/ai-native-sdlc-single-chat/scripts
 ```
 
 </details>
