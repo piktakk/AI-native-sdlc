@@ -378,6 +378,49 @@ def show_state(args):
     return 0
 
 
+def file_digest(path):
+    require(path.is_file(), "expected regular file")
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def brief(args):
+    """Summarize receipts without interpreting a test log or approving a gate."""
+    pattern = r"[0-9a-fA-F]{64}"
+    require(len(args.candidate) == 1 and re.fullmatch(pattern, args.candidate[0]),
+            "provide exactly one candidate SHA-256")
+    candidate = args.candidate[0].lower()
+    rows = {}
+    for key in args.expect_check:
+        require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", key) and key not in rows,
+                "expected distinct check IDs")
+        rows[key] = {"check": key, "status": "MISSING", "sha256": None}
+    for path in args.reports:
+        require(path.is_file(), "expected regular receipt file")
+        data = path.read_bytes()
+        obj = evidence.decode_json(data.decode("utf-8-sig"))
+        require(isinstance(obj, dict), "expected receipt object")
+        revision, key, status = (obj.get(k) for k in ("candidate", "check", "status"))
+        require(isinstance(revision, str) and revision.lower() == candidate, "candidate mismatch")
+        require(isinstance(key, str) and key in rows, "unexpected check")
+        require(rows[key]["status"] == "MISSING", "duplicate check")
+        require(status in ("PASS", "FAIL", "BLOCKED", "NOT_RUN"), "invalid status")
+        rows[key].update(status=status, sha256=sha(data))
+    result = {"candidate": candidate, "checks": list(rows.values())}
+    if args.returned:
+        require(len(args.returned) == 1, "expected one completed review")
+        expected, path = args.returned[0]
+        require(re.fullmatch(pattern, expected), "expected review SHA-256")
+        if file_digest(Path(path)) != expected.lower():
+            raise Mismatch("review differs from returned SHA-256")
+        result["review_sha256"] = expected.lower()
+    emit(result)
+    return int(any(row["status"] != "PASS" for row in rows.values()))
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["check-evidence"]:
@@ -389,6 +432,11 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("check-evidence", help="delegate to check_evidence.py")
     sub.add_parser("metrics", help="summarize supplied task or slice measurements")
+    p = sub.add_parser("brief", help="summarize test receipts and flag gaps", allow_abbrev=False)
+    p.add_argument("--candidate", action="append", required=True, metavar="SHA256")
+    p.add_argument("--expect-check", action="append", required=True, metavar="ID")
+    p.add_argument("--returned", action="append", nargs=2, metavar=("SHA256", "REVIEW"))
+    p.add_argument("reports", nargs="*", type=Path)
     for action in ("status", "resume", "report", "rework", "check-gate"):
         p = sub.add_parser(action)
         p.add_argument("--run", type=Path, required=True)
@@ -411,6 +459,8 @@ def main(argv=None):
     p.add_argument("--section", required=True)
     opt = parser.parse_args(args)
     try:
+        if opt.action == "brief":
+            return brief(opt)
         if opt.action == "index":
             emit(evidence.table_index(opt.spec.read_bytes(), opt.matrix.read_bytes(), opt.section))
         elif opt.action == "freeze":

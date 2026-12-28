@@ -112,6 +112,19 @@ python -B FLOW verify lint.json 单测.json --candidate s2-03 --expect-check lin
 
 候选必须为非空字符串，按原值精确匹配。检查名必须为非空字符串，去首尾空白后比较。每个报告路径和检查名只用一次，报告里的重复 JSON 键视为输入失效。报告缺失、结构或字段无效、候选不符、状态非 `PASS` 或有额外检查均返回 1。提供 `--expect-check` 时也核查缺少通过回执的预期项，按每项重复给参数。传空白或重复参数值返回 2。原 `verify lint.json 单测.json` 仍可用，核查所给回执来自同一候选，省略预期清单时整项遗漏无法发现。stdout 每个报告一个 `[路径, "PASS" 或 "INCOMPLETE"]` JSON 行，具体诊断走 stderr。核对结果只对应所给回执，实际测试、台账覆盖与证据真实性仍须核原件。
 
+### 交接摘要
+
+已有同一候选的自动化回执时，可把以下 JSON 输出作为工单附件。沿用既有台账即可，无需为工具重填。先从独立核实的候选清单和测试计划取摘要与检查 ID，避免从结果倒推预期。TOOL 为 [sdlc.py](../scripts/sdlc.py) 路径，SHA 为候选清单的 64 位十六进制 SHA-256。示例中的 SHA 需替换为实际值。
+
+```text
+python -B TOOL brief --candidate SHA --expect-check UNIT --expect-check DEVICE unit.json device.json
+```
+
+- 每份 UTF-8 JSON 回执如 `{"candidate":"SHA","check":"UNIT","status":"PASS"}`。检查 ID 以 ASCII 字母或数字起始，其余可含字母、数字、点、下划线和短横线，区分大小写。状态可为 PASS、FAIL、BLOCKED、NOT_RUN。扩展字段不进入摘要。旧的中文检查名或文本版本号继续使用上节 verify。
+- 输出 candidate 和按计划排列的 checks，每项含 check、status、原始字节的 sha256，摘要统一小写。缺少回执时保留 MISSING 和 null。可先不给任何文件预览缺项。只有全部 PASS 才返回 0，缺项或未通过返回 1。错版、无效输入、重复或计划外检查返回 2，不输出摘要。
+- 收到 B 的正式交接及原件 SHA-256 后，可在回执文件名前加 `--returned 审核摘要 原件路径`，相符时附 review_sha256，内容不符返回 1 且无摘要。草稿不作输入。仅使用可信、无并发写入的本地文件。
+- 回执状态只反映报告者的声明。仍须核实际命令、候选和证据原件，补上验收映射、边界和失败原因。摘要匹配无法判断独立性、是否最新、结论和授权，命令不放行。
+
 ### 任务断点
 
 有恢复需要时，在主交接留任务、原指派、状态、必要摘要与原件定位。可用 `python -B CHECKPOINT T1 A2 started`，`CHECKPOINT` 指 [checkpoint.py](../scripts/checkpoint.py)。通用参数为 `TASK ASSIGNMENT STATE [标签=已有SHA256 ...]`，状态可用 started、implemented、tested、review、blocked。脚本只输出含 UTC 和摘要的一行 JSON，文件路径写在获准交接中。摘要引用恢复前按原件重核。
@@ -120,7 +133,7 @@ python -B FLOW verify lint.json 单测.json --candidate s2-03 --expect-check lin
 
 ## 可选度量
 
-需要比较流程效率时，从已授权的交接和实测记录补一份 UTF-8 JSONL。每行是一项任务或独立切片。所用分类在比较期间保持一致。一组以 `kind/risk/environment/workflow/mode/preset` 区分，比较同一类、相同风险与环境下的各版本、模式或预设。工具只读指定文件。
+需要比较流程效率时，先固定计时起止点。并行准备与审核重叠的区间只计一次，无法分离的等待记未知。按同类任务比较耗时、首审和漏检，单次样本不外推提速。从已授权的交接和实测记录补一份 UTF-8 JSONL。每行是一项任务或独立切片。所用分类在比较期间保持一致。一组以 `kind/risk/environment/workflow/mode/preset` 区分，比较同一类、相同风险与环境下的各版本、模式或预设。工具只读指定文件。
 
 ```text
 python -B TOOL metrics --input summary.jsonl

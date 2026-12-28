@@ -1,10 +1,12 @@
 # AI-native SDLC for Codex
 
-**2.2** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.3** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **One chat for software delivery, with independent implementation and review.**
 
 Set the goal, constraints, and stopping point. In fast mode, A delivers a short design, the implementation, and test results in one assignment. An independent B reviews the same candidate. Keep the goal, acceptance criteria, and references in the existing issue if available, with separate records for implementation and review.
+
+Version 2.3 reuses reviewed design constraints, targets regression checks by dependency, and groups manual checks. The optional [brief command](skills/ai-native-sdlc-single-chat/references/checks.md#交接摘要) lists receipts, missing checks, and file hashes for one candidate.
 
 [简体中文](README.md) · [Quick start](#quick-start) · [Installation guide](docs/installation.md#installation-and-updates) · [Worked example](examples/csv-export.md)
 

@@ -1,10 +1,12 @@
 # AI-native SDLC for Codex
 
-**2.2** 仅使用 Codex。默认快速模式，按改动风险选择极速、快速、标准或严格。 [自适应流程](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.3** 仅使用 Codex。默认快速模式，按改动风险选择极速、快速、标准或严格。 [自适应流程](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **用一个聊天推进开发，让执行和审核各自独立。**
 
 给出目标、约束和停止点。快速模式下，A 一次交付简版设计、实现和测试结果，独立 B 审核同一候选。已有工单即可承载目标、验收和证据引用，执行与审核分别留档。
+
+2.3 支持按已审页面的差异安排回归，集中准备人工验收。用可选的 [brief](skills/ai-native-sdlc-single-chat/references/checks.md#交接摘要) 汇总同一候选的回执、缺测项和原件摘要。
 
 [English](README_EN.md) · [快速上手](#快速上手) · [安装指南](docs/installation.md) · [完整示例](examples/csv-export.md)
 
