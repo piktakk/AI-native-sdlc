@@ -354,10 +354,55 @@ def reconcile(state, root, gate_check):
             raise Mismatch("need recorded independent pass and round; adjudication is checked manually")
 
 
+def saved_snapshot(pair):
+    """Read a pinned freeze manifest. Never follow paths from its contents."""
+    require(len(pair) == 1, "expected one SHA-256 and manifest per version")
+    digest, path = pair[0]
+    require(re.fullmatch(r"[0-9a-fA-F]{64}", digest), "expected manifest SHA-256")
+    data = Path(path).read_bytes()
+    if sha(data) != digest.lower():
+        raise Mismatch("manifest differs from recorded SHA-256")
+    obj = evidence.decode_json(data.decode("utf-8-sig"))
+    require(isinstance(obj, dict) and set(obj) == {"revision", "scope", "absent", "replay", "files"}
+            and evidence.is_text(obj["revision"]), "expected a freeze manifest")
+    for key in ("scope", "absent", "replay"):
+        entries = obj[key]
+        require(strings(entries) and entries == sorted(set(entries)), f"invalid {key}")
+    files = obj["files"]
+    require(obj["scope"] and isinstance(files, dict) and files and
+            all(evidence.is_text(k) and isinstance(v, str) and re.fullmatch(r"[0-9a-f]{64}", v)
+                for k, v in files.items()), "invalid manifest files")
+    require(not set(obj["absent"]).intersection(files) and set(obj["replay"]) <= files.keys(),
+            "inconsistent absent or replay entries")
+    return obj
+
+
+def delta(args):
+    old, new = saved_snapshot(args.before), saved_snapshot(args.after)
+    left, right = old["files"], new["files"]
+    changed = sorted(k for k in left.keys() & right.keys() if left[k] != right[k])
+    missed = sorted(set(args.expect_modified).difference(changed))
+    coverage = [k for k in ("scope", "absent", "replay") if old[k] != new[k]]
+    emit({"before": old["revision"], "after": new["revision"],
+          "added": sorted(right.keys() - left.keys()), "removed": sorted(left.keys() - right.keys()),
+          "modified": changed, "unchanged_count": len(left.keys() & right.keys()) - len(changed),
+          "coverage_changes": coverage, "missing_modifications": missed})
+    return int(bool(missed or coverage))
+
+
 def show_state(args):
-    text = args.run.read_text(encoding="utf-8-sig")
+    data = args.run.read_bytes()
+    text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    compact = getattr(args, "compact", False)
     if args.action in ("status", "resume") and not STATE_MARKER.search(text):
         show_legacy(text)
+        if compact:
+            print(f"Record SHA-256: {sha(data)}")
+            # A short pointer is a clue only. Keep original warnings and exit status.
+            for number, line in reversed(list(enumerate(text.splitlines(), 1))):
+                if line.startswith("SDLC-NEXT "):
+                    print(f"Last SDLC-NEXT marker at line {number}: {line[10:190]}")
+                    break
         return 0 if args.action == "status" else 2
     s = parse_state(text)
     if args.action == "rework":
@@ -369,8 +414,17 @@ def show_state(args):
                 "development", "acceptance", "release", "unverified", "decision", "next_action")
         emit({**{k: s.get(k, "未记录") for k in keys}, "recorded_preset": preset})
         return 0
-    emit({**{k: v for k, v in s.items() if k != "accepted_rework"},
-          "rework": rework(s), "recorded_preset": preset})
+    result = {k: v for k, v in s.items() if k != "accepted_rework"}
+    if compact:
+        keep = ("task", "workspace", "owner", "skill", "authority", "endpoint", "gate",
+                "slice", "candidate", "status", "writes", "inflight", "pending", "open_issues",
+                "snapshot", "review", "unverified", "recovery", "next_action")
+        result = {key: s[key] for key in keep if key in s}
+        result.update(run_sha256=sha(data), recorded_only=True)
+        for key in ("evidence", "upstream"):
+            if isinstance(s.get(key), list):
+                result[key + "_count"] = len(s[key])
+    emit({**result, "rework": rework(s), "recorded_preset": preset})
     if args.action in ("resume", "check-gate"):
         reconcile(s, args.root.resolve(), args.action == "check-gate")
         print("Recorded references consistent. Verify current ownership, review history and authority.",
@@ -393,6 +447,11 @@ def brief(args):
     require(len(args.candidate) == 1 and re.fullmatch(pattern, args.candidate[0]),
             "provide exactly one candidate SHA-256")
     candidate = args.candidate[0].lower()
+    root = None
+    if args.evidence_root:
+        from receipt_files import checked_root, verify_reference
+        require(len(args.evidence_root) == 1, "expected a single evidence root")
+        root = checked_root(args.evidence_root[0])
     rows = {}
     for key in args.expect_check:
         require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", key) and key not in rows,
@@ -408,6 +467,11 @@ def brief(args):
         require(isinstance(key, str) and key in rows, "unexpected check")
         require(rows[key]["status"] == "MISSING", "duplicate check")
         require(status in ("PASS", "FAIL", "BLOCKED", "NOT_RUN"), "invalid status")
+        if root is not None:
+            try:
+                rows[key]["reference_sha256"] = verify_reference(root, obj)
+            except (ValueError, OSError) as exc:
+                raise ValueError(f"check {key}: original could not be verified: {exc}") from exc
         rows[key].update(status=status, sha256=sha(data))
     result = {"candidate": candidate, "checks": list(rows.values())}
     if args.returned:
@@ -436,10 +500,14 @@ def main(argv=None):
     p.add_argument("--candidate", action="append", required=True, metavar="SHA256")
     p.add_argument("--expect-check", action="append", required=True, metavar="ID")
     p.add_argument("--returned", action="append", nargs=2, metavar=("SHA256", "REVIEW"))
+    p.add_argument("--evidence-root", type=Path, action="append", metavar="DIR",
+                   help="require each supplied receipt to match an original file below DIR")
     p.add_argument("reports", nargs="*", type=Path)
     for action in ("status", "resume", "report", "rework", "check-gate"):
         p = sub.add_parser(action)
         p.add_argument("--run", type=Path, required=True)
+        if action in ("status", "resume"):
+            p.add_argument("--compact", action="store_true", help="show a short recovery record")
         if action in ("resume", "check-gate"):
             p.add_argument("--root", type=Path, required=True)
     for action in ("freeze", "verify-snapshot"):
@@ -453,12 +521,18 @@ def main(argv=None):
         else:
             p.add_argument("--manifest", type=Path, required=True)
             p.add_argument("--sha256", required=True)
+    p = sub.add_parser("delta", help="compare two digest-pinned freeze manifests", allow_abbrev=False)
+    for name in ("--before", "--after"):
+        p.add_argument(name, action="append", required=True, nargs=2, metavar=("SHA256", "MANIFEST"))
+    p.add_argument("--expect-modified", action="append", default=[], metavar="RELATIVE_PATH")
     p = sub.add_parser("index")
     p.add_argument("--spec", type=Path, required=True)
     p.add_argument("--matrix", type=Path, required=True)
     p.add_argument("--section", required=True)
     opt = parser.parse_args(args)
     try:
+        if opt.action == "delta":
+            return delta(opt)
         if opt.action == "brief":
             return brief(opt)
         if opt.action == "index":

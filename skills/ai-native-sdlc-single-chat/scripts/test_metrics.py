@@ -78,6 +78,8 @@ class Metrics(unittest.TestCase):
         self.assertEqual(metrics["elapsed_s"], {"known": 3, "missing": 1, "median": 2})
         self.assertEqual(metrics["reworks"], {"known": 1, "missing": 3, "median": 0})
         self.assertEqual(metrics["missed_issues"], {"known": 0, "missing": 4, "median": None})
+        for field in ("recovery_s", "environment_reruns", "driver_fixes", "recoveries"):
+            self.assertEqual(metrics[field], {"known": 0, "missing": 4, "median": None})
         self.assertEqual(metrics["first_review"], {
             "known": 3, "missing": 1, "counts": {"pass": 1, "changes": 1, "blocked": 1},
         })
@@ -89,6 +91,33 @@ class Metrics(unittest.TestCase):
             "known": 2, "missing": 2,
             "units": {"CNY": {"known": 1, "median": 0}, "USD": {"known": 1, "median": 2}},
         })
+
+    def test_clock_derives_times_before_interval_checks(self):
+        clock = {"start": "2026-12-31T23:59:00.1Z", "end": "2027-01-01T08:01:00.10+08:00",
+                 "first_usable": "2027-01-01T00:00:00.100000Z"}
+        row = sample("T", clock=clock, intervals={"waiting_s": [[10, 30], [20, 45]]})
+        metrics = json.loads(self.call([row]).stdout)["groups"][0]["metrics"]
+        for field, expected in (("elapsed_s", 120), ("first_usable_s", 60), ("waiting_s", 35)):
+            self.assertEqual(metrics[field]["median"], expected)
+        self.call([dict(row, intervals={"waiting_s": [[0, 121]]})], returncode=2)
+        self.call([dict(row, elapsed_s=120)], returncode=2)
+        self.call([dict(row, first_usable_s=60)], returncode=2)
+        del clock["first_usable"]
+        self.assertEqual(json.loads(self.call([row]).stdout)["groups"][0]["metrics"]
+                         ["first_usable_s"]["missing"], 1)
+
+    def test_bad_clock_never_infers_the_local_zone_or_reorders_events(self):
+        valid = {"start": "2026-01-01T08:00:00Z", "end": "2026-01-01T08:02:00Z"}
+        for bad in (None, {}, [], {"start": valid["start"]}, dict(valid, unexpected=False),
+                    dict(valid, start="2026-01-01T08:00:00"),
+                    dict(valid, start="2026-01-01T08:00:00+00:60"),
+                    dict(valid, start="2026-02-30T08:00:00Z"),
+                    dict(valid, end="2026-01-01T07:59:59Z"),
+                    dict(valid, first_usable="2026-01-01T08:02:01Z")):
+            with self.subTest(clock=bad):
+                child = self.call([sample("T", clock=bad)], returncode=2)
+                self.assertIn("line 1", child.stderr)
+                self.assertEqual(child.stdout, "")
 
     def test_empty_sample_set_has_no_groups(self):
         self.assertEqual(json.loads(self.call([]).stdout), {"samples": 0, "groups": []})
@@ -114,8 +143,9 @@ class Metrics(unittest.TestCase):
 
     def test_invalid_numbers_counts_and_units(self):
         for field, value in (
-            ("elapsed_s", True), ("waiting_s", -1), ("first_usable_s", "0"),
+            ("elapsed_s", True), ("waiting_s", -1), ("first_usable_s", "0"), ("recovery_s", []),
             ("assignments", 1.5), ("checks_reused", 1.0), ("reworks", -1), ("missed_issues", False),
+            ("environment_reruns", False), ("driver_fixes", -1), ("recoveries", 1.0),
             ("usage", 0), ("usage", {"value": 2}), ("usage", {"value": -1, "unit": "tokens"}),
             ("cost", {"value": True, "unit": "USD"}), ("cost", {"value": 1, "unit": " "}),
             ("cost", {"value": 1, "unit": 2}), ("cost", {"value": -1, "unit": "USD"}),
@@ -136,3 +166,98 @@ class Metrics(unittest.TestCase):
         group, = json.loads(self.call(rows).stdout)["groups"]
         self.assertAlmostEqual(group["metrics"]["elapsed_s"]["median"] / 1e308, 1.65)
         self.assertEqual(group["metrics"]["assignments"]["median"], 1.5)
+
+    def test_new_counts_keep_zero_unknown_and_product_rework_distinct(self):
+        rows = [
+            sample("a", reworks=0, recovery_s=3, environment_reruns=2, driver_fixes=0, recoveries=1),
+            sample("b", reworks=4, recovery_s=1, environment_reruns=None, driver_fixes=2, recoveries=4),
+        ]
+        group, = json.loads(self.call(rows).stdout)["groups"]
+        metrics = group["metrics"]
+        self.assertEqual(metrics["reworks"], {"known": 2, "missing": 0, "median": 2})
+        self.assertEqual(metrics["recovery_s"], {"known": 2, "missing": 0, "median": 2})
+        self.assertEqual(metrics["environment_reruns"], {"known": 1, "missing": 1, "median": 2})
+        self.assertEqual(metrics["driver_fixes"], {"known": 2, "missing": 0, "median": 1})
+        self.assertEqual(metrics["recoveries"], {"known": 2, "missing": 0, "median": 2.5})
+
+    def test_intervals_merge_per_field_without_combining_time_metrics(self):
+        row = sample("任务", elapsed_s=12, first_usable_s=12, waiting_s=None, intervals={
+            "waiting_s": [[8, 10], [2, 6], [0, 1.5], [5, 8], [2, 6], [4, 4], [12, 12], [11, 12]],
+            "recovery_s": [[0, 12], [4, 8]],
+        })
+        group, = json.loads(self.call([row], bom=True).stdout)["groups"]
+        self.assertEqual(group["kind"], "功能")
+        self.assertEqual(group["metrics"]["elapsed_s"]["median"], 12)
+        self.assertEqual(group["metrics"]["first_usable_s"]["median"], 12)
+        self.assertEqual(group["metrics"]["waiting_s"], {"known": 1, "missing": 0, "median": 10.5})
+        self.assertEqual(group["metrics"]["recovery_s"], {"known": 1, "missing": 0, "median": 12})
+
+    def test_empty_intervals_and_unknown_elapsed(self):
+        rows = [
+            sample("a", elapsed_s=None, waiting_s=1, intervals={"recovery_s": []}),
+            sample("b", intervals={"waiting_s": [[30, 34]], "recovery_s": [[100, 106]]}),
+            sample("c", intervals={}),
+            sample("d", waiting_s=None, recovery_s=None),
+        ]
+        group, = json.loads(self.call(rows).stdout)["groups"]
+        metrics = group["metrics"]
+        self.assertEqual(metrics["elapsed_s"], {"known": 0, "missing": 4, "median": None})
+        self.assertEqual(metrics["waiting_s"], {"known": 2, "missing": 2, "median": 2.5})
+        self.assertEqual(metrics["recovery_s"], {"known": 2, "missing": 2, "median": 3})
+
+    def test_scalar_times_cannot_exceed_known_elapsed(self):
+        for field in ("first_usable_s", "waiting_s", "recovery_s"):
+            with self.subTest(field=field):
+                row = sample("b", elapsed_s=0, **{field: 0.5})
+                child = self.call([sample("a"), row], returncode=2)
+                self.assertIn(f"line 2: {field} must not exceed elapsed_s", child.stderr)
+
+    def test_invalid_intervals_include_line_and_interval_location(self):
+        for properties, detail in (
+            ({"intervals": None}, "intervals must be an object"),
+            ({"intervals": []}, "intervals must be an object"),
+            ({"intervals": {"first_usable_s": []}}, "unsupported field 'first_usable_s'"),
+            ({"intervals": {"waiting_s": None}}, "intervals.waiting_s must be an array"),
+            ({"intervals": {"waiting_s": [0, 1]}}, "intervals.waiting_s[0] must be a [start, end] pair"),
+            ({"intervals": {"recovery_s": [[1, 2], [3, 4, 5]]}}, "intervals.recovery_s[1] must be a [start, end] pair"),
+            ({"intervals": {"waiting_s": [[False, 1]]}}, "intervals.waiting_s[0] endpoints"),
+            ({"intervals": {"waiting_s": [[0, "1"]]}}, "intervals.waiting_s[0] endpoints"),
+            ({"intervals": {"recovery_s": [[-1, 1]]}}, "intervals.recovery_s[0] endpoints"),
+            ({"intervals": {"waiting_s": [[2, 1]]}}, "intervals.waiting_s[0] start must not exceed end"),
+            ({"intervals": {"recovery_s": [[4, 7]]}, "elapsed_s": 6}, "intervals.recovery_s[0] end must not exceed elapsed_s"),
+            ({"intervals": {"waiting_s": []}, "waiting_s": 0}, "waiting_s cannot supply both"),
+            ({"intervals": {"recovery_s": [[1, 2]]}, "recovery_s": 1}, "recovery_s cannot supply both"),
+        ):
+            with self.subTest(properties=properties):
+                child = self.call([sample("a"), sample("b", **properties)], bom=True, returncode=2)
+                self.assertIn("任务度量.jsonl: line 2:", child.stderr)
+                self.assertIn(detail, child.stderr)
+
+    def test_intervals_reject_nonfinite_or_overflowing_endpoints(self):
+        params = json.dumps(sample("b")).encode()[:-1]
+        for raw, detail in (
+            (b"Infinity", "invalid JSON number"), (b"1e309", "non-finite number"),
+            (b"1" + b"0" * 400, "intervals.recovery_s[0] endpoints"),
+        ):
+            with self.subTest(raw=raw):
+                row = params + b',"intervals":{"recovery_s":[[0,' + raw + b']]}}'
+                child = self.call([sample("a"), row], returncode=2)
+                self.assertIn("line 2:", child.stderr)
+                self.assertIn(detail, child.stderr)
+
+    def test_interval_durations_round_finitely_within_known_elapsed(self):
+        maximum = sys.float_info.max
+        integer_limit = 2 ** 54 + 3
+        rows = [
+            sample("a", elapsed_s=maximum, intervals={
+                "waiting_s": [[0, maximum / 2], [maximum / 4, maximum]],
+            }),
+            sample("b", elapsed_s=integer_limit, mode="标准", intervals={
+                "waiting_s": [[0.25, integer_limit]],
+            }),
+        ]
+        groups = json.loads(self.call(rows).stdout)["groups"]
+        for group in groups:
+            with self.subTest(mode=group["mode"]):
+                expected = maximum if group["mode"] == "快速" else integer_limit
+                self.assertEqual(group["metrics"]["waiting_s"]["median"], expected)

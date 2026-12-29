@@ -81,6 +81,18 @@ python -B TOOL verify-snapshot --root . --revision s2-03 --manifest docs/s2-03.j
 
 每个 file 必须在本次清单范围内。其余参数只接收字母、数字、下划线和连字符。脚本只核对声明的版本和文件路径，绝不执行参数。旧目录即使仍存在，也不能用来替代本次的根与输入。复杂命令或文档里的自由文本由 A、B 核对实际 cwd、参数、产物和日志。
 
+## 比较两次清单
+
+复审前用两份已生成的 `freeze` 清单和先前独立保存的原始字节摘要定位改动。命令只读两份清单，核摘要和主要字段，不访问清单内的文件。工作区仍用 `verify-snapshot` 验证。
+
+```text
+python -B TOOL delta --before OLD_SHA old.json --after NEW_SHA new.json --expect-modified src/list.py
+```
+
+- `added`、`removed`、`modified`、`unchanged_count` 只描述两份清单的差异。清单中少了文件，不一定表示工作区中已删除。
+- `--expect-modified` 可重复，指定两版都应存在且内容摘要应变化的路径。新增、移出或内容不变的目标列入 `missing_modifications`。范围、声明删除或复跑文件列表的变化记入 `coverage_changes`。任一列表非空时输出差异并返回 1，须人工核对范围。摘要不符返回 1 且无差异表，格式错误返回 2。
+- 返回 0 仅表示上述检查一致。版本标识、摘要或文件有变化，仍需对照原意见检查实际修改的段落、触发条件和回归结果。
+
 ## 验收索引
 
 原有 AC 列表继续使用[台账约定](stages/04-verify.md#可选的验收台账校验)。已有项目可从获准规格或对应的计划矩阵生成索引。
@@ -125,7 +137,36 @@ python -B TOOL brief --candidate SHA --expect-check UNIT --expect-check DEVICE u
 - 收到 B 的正式交接及原件 SHA-256 后，可在回执文件名前加 `--returned 审核摘要 原件路径`，相符时附 review_sha256，内容不符返回 1 且无摘要。草稿不作输入。仅使用可信、无并发写入的本地文件。
 - 回执状态只反映报告者的声明。仍须核实际命令、候选和证据原件，补上验收映射、边界和失败原因。摘要匹配无法判断独立性、是否最新、结论和授权，命令不放行。
 
+#### 可选的原件核对
+
+默认模式沿用原回执。需要逐份核原件时，在回执文件名之前加一次 `--evidence-root DIR`。每份提供的回执都要附相对路径 `reference` 和原件字节摘要 `reference_sha256`，包括未通过的回执。尚无回执时省略该文件，保留预期检查 ID，结果仍为 MISSING。
+
+```text
+python -B TOOL brief --candidate SHA --expect-check UNIT --evidence-root proof unit.json
+```
+
+```json
+{"candidate":"SHA","check":"UNIT","status":"PASS","reference":"logs/unit.txt","reference_sha256":"LOG_SHA"}
+```
+
+把 SHA 和 LOG_SHA 换成实际的 64 位十六进制摘要。原件位于 `proof/logs/unit.txt`，按原始字节读取。仅对可信、静止的本机目录使用。根目录上级由调用者核实，根本身和下面的原件路径不得经过符号链接或重解析点。路径以正斜线分隔，禁止绝对路径、点段、盘符和 Windows 保留名称。只接受普通文件。原件缺失、不符或字段不合法时返回 2 且不输出摘要。核对通过的条目增加 `reference_sha256`，不打印文件内容。根约束仅适用于回执内的原件，命令行指定的回执和审核原件仍由调用者选择。该检查不能判定报告是否真实或授权通过。
+
 ### 任务断点
+
+保留一处最新断点，沿用原记录中的任务、候选、原指派、写入范围和阻塞项。结构化 `sdlc-state` 可增加以下可选字段。
+
+```json
+{"recovery":{"last_result":"A2 已完成单测，见 proof/unit.json","recheck":"python -B tests/smoke.py","remaining":"核实 A3 设备回执"}}
+```
+
+```text
+python -B TOOL status --run run.md --compact
+python -B TOOL resume --run run.md --root . --compact
+```
+
+`--compact` 读取原始记录并显示它的 SHA-256、当前责任人、有效预设、在途和待核项、返工余额、恢复提示等。上游与证据长列表只显示数量，单次覆盖、未到期的临时预设、历史和缺项仍查原记录。`recorded_only` 表示来自登记，宿主真实状态需另核。仅 `resume` 会继续执行原有一致性检查，未通过时即使已有输出也不能据此继续。提示里的命令只作定位，核实来源、参数和授权后再决定是否执行。
+
+自由文本可在行首写 `SDLC-NEXT A3 设备复测在途，先查交接 tests/A3.md`。加 `--compact` 时除首尾和告警外，还会定位最后一条这样的行，最多显示标记后 180 个字符。它可能过时。`resume` 对自由文本仍返回 2，必须回查原件。
 
 有恢复需要时，在主交接留任务、原指派、状态、必要摘要与原件定位。可用 `python -B CHECKPOINT T1 A2 started`，`CHECKPOINT` 指 [checkpoint.py](../scripts/checkpoint.py)。通用参数为 `TASK ASSIGNMENT STATE [标签=已有SHA256 ...]`，状态可用 started、implemented、tested、review、blocked。脚本只输出含 UTC 和摘要的一行 JSON，文件路径写在获准交接中。摘要引用恢复前按原件重核。
 
@@ -149,3 +190,16 @@ python -B TOOL metrics --input summary.jsonl
 前八项标识都是必填的非空字符串。可填首个可用结果、总耗时和等待秒数 `first_usable_s/elapsed_s/waiting_s`，非负整数 `assignments/reworks/checks_run/checks_reused/missed_issues`，以及 `first_review` 的 `pass/changes/blocked`。用量和费用为 `{"value": 数值, "unit": "单位"}`，时长、用量、费用均须为有限非负数。每对 `task/slice` 只出现一次。无效行或重复条目带行号报错，退出 2。
 
 输出按组列样本数、已知／缺失数、数值中位数与首审结果计数。示例中总耗时中位数为 100 秒，等待有 1 条实测 0 秒和 1 条未知。tokens 与 requests、USD 与 CNY 各自汇总。可见用量的单位还应采用一致的计量口径。样本不足就报告数量及缺失情况，费用以可见实测为依据。
+
+### 时长与返工归因
+
+主聊天在长任务结束或中断交接时，按已有记录整理样本。优先复用时间戳，使用同一起点、同一终点和同一任务范围，接续同一切片时更新原样本。以下为合成示例。
+
+```jsonl
+{"task":"T3","slice":"S1","kind":"UI修复","risk":"常规","environment":"本机","workflow":"2.4","mode":"快速","preset":"平衡","clock":{"start":"2026-01-01T08:00:00Z","first_usable":"2026-01-01T08:01:00Z","end":"2026-01-01T08:02:00Z"},"intervals":{"waiting_s":[[10,30],[20,45]],"recovery_s":[[100,110]]},"reworks":0,"environment_reruns":1,"driver_fixes":1,"recoveries":1}
+```
+
+- 可选 `clock` 中起止时间必填，首个已确认可用的时间可省略。格式为带时区的 ISO 时间，如上例的 Z 或 +08:00，可用 1–6 位小数秒。自动推算 `elapsed_s` 和提供了时间戳的 `first_usable_s`，同一指标不能再填数值。例中总耗时 120 秒，首个可用结果耗时 60 秒。
+- `intervals` 可给 `waiting_s` 和 `recovery_s` 各自一组相对起点的秒数区间。各组内部对重叠部分只计一次，例中等待 35 秒、恢复 10 秒。空数组表示实测为零，缺少该组且无数值表示未知。给出区间的指标不能另填数值。未知总耗时仍可合并区间，不推算总耗时。
+- 时长和端点须有限、非负且区间不得倒置。总耗时已知时，首个可用结果、等待、恢复及各端点均不得超过它。各指标可能重叠，不把它们相加。并行做其他工作的时间不当作纯等待。
+- `reworks` 沿用实际接收的返工指派次数。`environment_reruns` 计环境原因复跑批次，`driver_fixes` 计测试驱动修订次数，`recoveries` 计中断后接续次数，均为可选非负整数。一个批次按同一原因只计一次。漏检、用量和费用无可靠来源时保持未知。

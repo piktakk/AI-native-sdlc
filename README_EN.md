@@ -1,12 +1,19 @@
 # AI-native SDLC for Codex
 
-**2.3** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.4** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **One chat for software delivery, with independent implementation and review.**
 
 Set the goal, constraints, and stopping point. In fast mode, A delivers a short design, the implementation, and test results in one assignment. An independent B reviews the same candidate. Keep the goal, acceptance criteria, and references in the existing issue if available, with separate records for implementation and review.
 
-Version 2.3 reuses reviewed design constraints, targets regression checks by dependency, and groups manual checks. The optional [brief command](skills/ai-native-sdlc-single-chat/references/checks.md#交接摘要) lists receipts, missing checks, and file hashes for one candidate.
+Version 2.4 helps you resume from the last reliable result, check the files affected by review feedback, and distinguish environment failures and driver fixes from product rework.
+
+| What to check | Optional local command |
+| --- | --- |
+| Last result and active assignments | [status / resume --compact](skills/ai-native-sdlc-single-chat/references/checks.md#任务断点) |
+| File changes between review rounds | [delta](skills/ai-native-sdlc-single-chat/references/checks.md#比较两次清单) |
+| Receipts against original files | [brief --evidence-root](skills/ai-native-sdlc-single-chat/references/checks.md#可选的原件核对) |
+| Overlapping wait intervals and reruns | [metrics](skills/ai-native-sdlc-single-chat/references/checks.md#时长与返工归因) |
 
 [简体中文](README.md) · [Quick start](#quick-start) · [Installation guide](docs/installation.md#installation-and-updates) · [Worked example](examples/csv-export.md)
 
@@ -23,7 +30,7 @@ Use branch main
 skills/ai-native-sdlc-single-chat
 ```
 
-After installing, type `$` in your project chat and select `ai-native-sdlc-single-chat`. For manual installation, updating an existing copy, or finding the skill, see the [installation guide](docs/installation.md#installation-and-updates).
+After installing, type `$` in your project chat and select **AI原生开发流程** or type `$ai-native-sdlc-single-chat` directly. For manual installation, updating an existing copy, or finding the skill, see the [installation guide](docs/installation.md#installation-and-updates).
 
 ### 2. Give it a specific task
 

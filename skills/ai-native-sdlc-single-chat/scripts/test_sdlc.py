@@ -84,6 +84,68 @@ class CandidateTests(Fixture):
         self.assertEqual(sha(self.run), original)
         return message
 
+    def test_compact_resume_preserves_blockers_and_validates_hidden_evidence(self):
+        note = dict(last_result="完成 A", recheck="python -B inspect.py", remaining="补 B")
+        self.state.update(recovery=note, status="执行中", pending=["R02"], inflight=[{"id": "A1"}])
+        self.check(0, "status")
+        args = ("resume", "--compact", "--root", self.root, "--run", self.run)
+        out, err = self.cli_channels(1, *args)
+        view = json.loads(out)
+        self.assertTrue(view["recorded_only"])
+        self.assertEqual(view["run_sha256"], sha(self.run))
+        self.assertEqual(view["recovery"], note)
+        self.assertEqual(view["pending"], ["R02"])
+        self.assertEqual(view["inflight"], [{"id": "A1"}])
+        self.assertIn("pending", err)
+        self.assertNotIn("evidence", view)
+        self.assertEqual(view["evidence_count"], 1)
+        self.state.update(inflight=[], pending=[])
+        self.check(0, "status")
+        self.cli(0, *args)
+        self.write("handoff.md", "drift")
+        self.assertIn("stale", self.cli(1, *args))
+        self.assertFalse((self.root / "inspect.py").exists())
+
+    def test_compact_legacy_marker_never_authorizes_resume(self):
+        lines = ["x"] * 60
+        lines[22] = "SDLC-NEXT old"
+        lines[27] = "SDLC-NEXT 从原始交接核对 A1"
+        self.run.write_bytes(("\r\n".join(lines)).encode("utf-8-sig"))
+        out, err = self.cli_channels(2, "resume", "--compact", "--root", self.root, "--run", self.run)
+        self.assertIn(sha(self.run), out)
+        self.assertIn("line 28: 从原始交接核对 A1", out)
+        self.assertNotIn("old", out)
+        self.assertIn("manual", err)
+
+    def test_delta_uses_manifest_bytes_and_actual_file_changes(self):
+        self.code.write_bytes(b"changed")
+        self.write("src/new.py", "extra")
+        other = self.write("other.json", self.cli(0, *self.freeze))
+        args = ("delta", "--before", sha(self.manifest).upper(), self.manifest,
+                "--after", sha(other), other)
+        report = json.loads(self.cli(0, *args, "--expect-modified", "src/a.py"))
+        self.assertEqual(report["modified"], ["src/a.py"])
+        self.assertEqual(report["added"], ["src/new.py"])
+        self.assertEqual(report["unchanged_count"], 1)
+        self.code.unlink()
+        self.assertEqual(json.loads(self.cli(0, *args)), report)
+        gap = json.loads(self.cli(1, *args, "--expect-modified", "replay.json"))
+        self.assertEqual(gap["missing_modifications"], ["replay.json"])
+        other.write_bytes(b"stale")
+        self.assertIn("differs", self.cli(1, *args))
+
+    def test_delta_reports_scope_drift_and_rejects_bad_or_repeat_inputs(self):
+        other = self.write("smaller.json", self.cli(0, "freeze", "--root", self.root,
+                           "--revision", "C3", "--scope", "src"))
+        args = ("delta", "--before", sha(self.manifest), self.manifest, "--after")
+        report = json.loads(self.cli(1, *args, sha(other), other))
+        self.assertEqual(report["removed"], ["replay.json"])
+        self.assertEqual(report["coverage_changes"], ["scope", "absent", "replay"])
+        self.cli(2, *args, sha(other), other, "--after", sha(other), other)
+        for raw in ("{}", '{"files":1,"files":1}'):
+            self.write("smaller.json", raw)
+            self.cli(2, *args, sha(other), other)
+
     def test_old_state_defaults_to_balance(self):
         self.assertEqual(json.loads(self.check(0, "status"))["recorded_preset"],
                          {"name": "平衡", "scope": "chat"})

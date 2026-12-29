@@ -1,12 +1,19 @@
 # AI-native SDLC for Codex
 
-**2.3** 仅使用 Codex。默认快速模式，按改动风险选择极速、快速、标准或严格。 [自适应流程](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.4** 仅使用 Codex。默认快速模式，按改动风险选择极速、快速、标准或严格。 [自适应流程](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **用一个聊天推进开发，让执行和审核各自独立。**
 
 给出目标、约束和停止点。快速模式下，A 一次交付简版设计、实现和测试结果，独立 B 审核同一候选。已有工单即可承载目标、验收和证据引用，执行与审核分别留档。
 
-2.3 支持按已审页面的差异安排回归，集中准备人工验收。用可选的 [brief](skills/ai-native-sdlc-single-chat/references/checks.md#交接摘要) 汇总同一候选的回执、缺测项和原件摘要。
+2.4 在中断后帮助你找到上次完成的检查和仍在执行的任务。复审时可定位遗漏的修改，验证时把测试环境故障、驱动修订和产品返工分开记录。
+
+| 你想确认什么 | 可选的本地命令 |
+| --- | --- |
+| 任务停在哪里，谁还在处理 | [status / resume --compact](skills/ai-native-sdlc-single-chat/references/checks.md#任务断点) |
+| 两次送审之间哪些文件有变化 | [delta](skills/ai-native-sdlc-single-chat/references/checks.md#比较两次清单) |
+| 测试回执与原件是否一致 | [brief --evidence-root](skills/ai-native-sdlc-single-chat/references/checks.md#可选的原件核对) |
+| 哪些等待时间重叠，复跑了几次 | [metrics](skills/ai-native-sdlc-single-chat/references/checks.md#时长与返工归因) |
 
 [English](README_EN.md) · [快速上手](#快速上手) · [安装指南](docs/installation.md) · [完整示例](examples/csv-export.md)
 
@@ -23,7 +30,7 @@ $skill-installer
 skills/ai-native-sdlc-single-chat
 ```
 
-安装后在项目聊天输入 `$`，选择 `ai-native-sdlc-single-chat`。手动安装、更新已有副本或排查找不到 Skill 的情况，请看[安装指南](docs/installation.md)。
+安装后在项目聊天输入 `$`，选择「AI原生开发流程」，或直接输入 `$ai-native-sdlc-single-chat`。手动安装、更新已有副本或排查找不到 Skill 的情况，请看[安装指南](docs/installation.md)。
 
 ### 2. 交付一个具体任务
 

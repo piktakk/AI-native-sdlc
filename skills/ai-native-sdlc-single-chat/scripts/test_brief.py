@@ -129,6 +129,41 @@ class BriefTests(unittest.TestCase):
         report.write_bytes(b"draft")
         self.assertEqual(self.call(1, *args).stdout, "")
 
+    def test_opt_in_original_bytes_and_legacy_summary(self):
+        folder = self.root / "proof"
+        folder.mkdir()
+        original = folder / "结果.txt"
+        original.write_bytes(b"original\r\n")
+        digest = hashlib.sha256(original.read_bytes()).hexdigest()
+        report = self.receipt("run.json", "UNIT", reference=original.name,
+                              reference_sha256=digest.upper())
+        args = ("brief", "--candidate", CANDIDATE, "--expect-check", "UNIT",
+                "--evidence-root", folder)
+        row, = json.loads(self.call(0, *args, report).stdout)["checks"]
+        self.assertEqual(row["reference_sha256"], digest)
+        self.assertNotIn(original.name, str(row))
+        original.write_bytes(b"original\n")
+        self.assertEqual(self.call(2, *args, report).stdout, "")
+        original.unlink()
+        missing = self.call(2, *args, report)
+        self.assertEqual(missing.stdout, "")
+        self.assertIn("check UNIT", missing.stderr)
+        legacy = json.loads(self.brief(0, report, checks=("UNIT",)).stdout)
+        self.assertNotIn("reference_sha256", legacy["checks"][0])
+
+    def test_original_check_applies_to_every_supplied_receipt(self):
+        args = ("brief", "--candidate", CANDIDATE, "--expect-check", "UNIT",
+                "--expect-check", "DEVICE", "--evidence-root", self.root)
+        raw = self.root / "run.log"
+        raw.write_bytes(b"data")
+        good = self.receipt("u.json", "UNIT", reference=raw.name,
+                            reference_sha256=hashlib.sha256(raw.read_bytes()).hexdigest())
+        missing = self.receipt("d.json", "DEVICE", "NOT_RUN")
+        self.assertEqual(self.call(2, *args, good, missing).stdout, "")
+        self.assertEqual(self.call(2, *args, "--evidence-root", self.root, good).stdout, "")
+        rows = json.loads(self.call(1, *args, good).stdout)["checks"]
+        self.assertEqual(rows[1]["status"], "MISSING")
+
     def test_repeated_keys_do_not_mask_failure(self):
         path = self.receipt("test.json", "UNIT")
         path.write_bytes(path.read_bytes().replace(b'"status": "PASS"', b'"status":"FAIL","status":"PASS"'))
