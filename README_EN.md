@@ -1,15 +1,17 @@
 # AI-native SDLC for Codex
 
-**2.4** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.5** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **One chat for software delivery, with independent implementation and review.**
 
 Set the goal, constraints, and stopping point. In fast mode, A delivers a short design, the implementation, and test results in one assignment. An independent B reviews the same candidate. Keep the goal, acceptance criteria, and references in the existing issue if available, with separate records for implementation and review.
 
-Version 2.4 helps you resume from the last reliable result, check the files affected by review feedback, and distinguish environment failures and driver fixes from product rework.
+In 2.5, review risky sequences in the first round. For example, can an export lose rows if someone changes the sort order between pages? When reviewers split the work, one independent reviewer checks the interactions on the same candidate. Look for related defects during fixes. Repeated omissions call for a review of the design and assertions. Small changes can stay in the existing issue.
 
 | What to check | Optional local command |
 | --- | --- |
+| Missing paths, mismatched roles or installed builds | [scenarios](skills/ai-native-sdlc-single-chat/references/checks.md#组合场景) |
+| First-round findings, issues introduced during rework, substantive retries and time to acceptance | [metrics --review](skills/ai-native-sdlc-single-chat/references/checks.md#首审与返工) |
 | Last result and active assignments | [status / resume --compact](skills/ai-native-sdlc-single-chat/references/checks.md#任务断点) |
 | File changes between review rounds | [delta](skills/ai-native-sdlc-single-chat/references/checks.md#比较两次清单) |
 | Receipts against original files | [brief --evidence-root](skills/ai-native-sdlc-single-chat/references/checks.md#可选的原件核对) |

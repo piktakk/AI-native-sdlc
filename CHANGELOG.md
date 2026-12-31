@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.5.0
+
+- 首轮检查跨模块组合、操作中途的变化与失败后的交互。分审在同一候选上汇总，追查同类遗漏及根因，按证据等效性复测。
+- 可选命令 `scenarios` 比对计划与实测，报告漏跑、角色和安装错配。`metrics --review` 逐样本列出首轮发现和返工引入的分子分母、归因、实质返工次数及开发至验收耗时。
+- 增加安装全目录核对和原件比对示例。保留既有命令、旧记录、独审与授权要求。
+
+Version 2.5 brings cross-module checks into the first review. Optional local tools compare planned paths with recorded runs and report review findings, rework causes and time to acceptance. Existing data formats and approval requirements remain in effect.
+
 ## v2.4.0
 
 - Codex 显示名统一为「AI原生开发流程」，保留 `$ai-native-sdlc-single-chat`、原安装目录、独立审核与授权边界。

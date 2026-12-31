@@ -232,11 +232,24 @@ def summarize(rows):
 
 def main(argv=None):
     configure_utf8_output()
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, required=True, help="path to an explicitly supplied UTF-8 JSONL file")
+    program = "sdlc.py metrics" if argv is not None else None
+    parser = argparse.ArgumentParser(prog=program, description=__doc__)
+    parser.add_argument("--input", type=Path, required=True, action="append",
+                        help="path to an explicitly supplied UTF-8 JSONL file (supply once with --review)")
+    parser.add_argument("--review", action="store_true",
+                        help="also validate review details and show per-sample shares, reworks and elapsed time")
     args = parser.parse_args(argv)
     try:
-        report = summarize(read_samples(args.input))
+        if args.review and len(args.input) != 1:
+            raise InputError("supply exactly one --input with --review")
+        input_path = args.input[-1]
+        if args.review and not input_path.is_file():
+            raise InputError("--review requires a regular input file")
+        rows = list(read_samples(input_path))
+        report = summarize(rows)
+        if args.review:
+            import review_metrics
+            report["review"] = review_metrics.summarize(rows)
         print(json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2))
     except (OSError, ValueError) as exc:
         print(f"Input error: {exc}", file=sys.stderr)

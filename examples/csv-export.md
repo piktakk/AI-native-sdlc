@@ -15,4 +15,20 @@ $ai-native-sdlc-single-chat 修复空数据导出时丢失 CSV 表头的问题�
 
 This example uses a header-only CSV response for empty input. Specify the API and column-order constraints, empty and non-empty regression cases, and local verification as the stopping point. The reviewer checks the actual assertions and records any required changes for the next candidate.
 
+## 如果导出还需要分页
+
+只有涉及分页时才补这条路径。先约定导出按开始时的快照取数。首批两行 A、B 已读，另一端将 C 排到 A 前，随后取第二批。只验两批各有两行会漏掉重复 B、缺少 C。应核文件恰含 A、B、C、D 各一次，顺序与原快照一致。另试读取失败后改筛选，确认可重试且不能下载残缺文件。
+
+首轮独审沿列表与导出共用的读取规则检查。若修复后另一入口重现，回查快照设计和只数行的断言。原件完整且只改汇总时可核实后复算，读取规则或断言变化须复测受影响路径。可选用[组合场景](../skills/ai-native-sdlc-single-chat/references/checks.md#组合场景)的合成文件和命令。
+
+## When an export spans pages
+
+Suppose the export must use the snapshot taken at the start. After reading A and B, another user moves C ahead of A. Fetch the next page. Two rows on each page can hide a duplicate B and a missing C. Check that A, B, C and D each occur once in the original order. Also change a filter after a read failure. Retry should remain available and a partial file must be unavailable.
+
+Review the shared list and export logic together. If a related defect recurs, revisit the snapshot design and row-count assertion. Recalculate a corrected summary only from complete, equivalent evidence. Rerun affected paths when the read logic or assertion changes.
+
+For higher-risk paths, use the [sample files](../skills/ai-native-sdlc-single-chat/references/checks.md#组合场景). Replace the digest placeholders with SHA-256 values for the candidate manifest, final plan bytes and original run log. Use the installed scripts/sdlc.py as TOOL. Run `python -B TOOL scenarios --plan plan.json` to see missing paths, then append `--actual actual.json` to compare recorded results. A zero exit code covers matching declarations only. Verify the original logs separately.
+
+For a retrospective, run `python -B TOOL metrics --input samples.jsonl --review` with the [sample record](../skills/ai-native-sdlc-single-chat/references/checks.md#首审与返工). The first share counts required findings in the first review over all required findings. The second counts confirmed rework-induced issues over new findings after that review. A zero denominator gives a null ratio. Only a complete development-to-acceptance window reports end-to-end time and substantive reworks. Missing measurements stay unknown. Mixed or unknown assignments leave the substantive count unknown.
+
 继续了解[风险分级和编排](../skills/ai-native-sdlc-single-chat/references/orchestration.md)。

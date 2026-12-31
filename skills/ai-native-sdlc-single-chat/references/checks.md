@@ -81,6 +81,17 @@ python -B TOOL verify-snapshot --root . --revision s2-03 --manifest docs/s2-03.j
 
 每个 file 必须在本次清单范围内。其余参数只接收字母、数字、下划线和连字符。脚本只核对声明的版本和文件路径，绝不执行参数。旧目录即使仍存在，也不能用来替代本次的根与输入。复杂命令或文档里的自由文本由 A、B 核对实际 cwd、参数、产物和日志。
 
+### 安装核对
+
+先定位 Codex 实际加载的入口，核 `SKILL.md` 的名称和版本、`agents/openai.yaml` 的显示名。用可信发布副本的工具核同名子目录。先确认两棵树可信、静止且无链接或重解析点。SOURCE 和 INSTALLED 均指各自的父目录，REV 为已核实的来源标识。只选择该技能，避免扫描其他目录。
+
+```text
+python -B TOOL freeze --root SOURCE --revision REV --scope ai-native-sdlc-single-chat
+python -B TOOL verify-snapshot --root INSTALLED --revision REV --manifest skill.json --sha256 SHA
+```
+
+两步之间将第一步的成功输出以 UTF-8 保存到检查范围外的 skill.json，SHA 用该文件原始字节摘要。缺件、多件或内容漂移都要核实，包括换行差异。保留原件与在途记录，确认有效版本和授权后再更新。命令只比较所选目录，仍须单独核实 Codex 能否发现和调用该入口。
+
 ## 比较两次清单
 
 复审前用两份已生成的 `freeze` 清单和先前独立保存的原始字节摘要定位改动。命令只读两份清单，核摘要和主要字段，不访问清单内的文件。工作区仍用 `verify-snapshot` 验证。
@@ -151,6 +162,39 @@ python -B TOOL brief --candidate SHA --expect-check UNIT --evidence-root proof u
 
 把 SHA 和 LOG_SHA 换成实际的 64 位十六进制摘要。原件位于 `proof/logs/unit.txt`，按原始字节读取。仅对可信、静止的本机目录使用。根目录上级由调用者核实，根本身和下面的原件路径不得经过符号链接或重解析点。路径以正斜线分隔，禁止绝对路径、点段、盘符和 Windows 保留名称。只接受普通文件。原件缺失、不符或字段不合法时返回 2 且不输出摘要。核对通过的条目增加 `reference_sha256`，不打印文件内容。根约束仅适用于回执内的原件，命令行指定的回执和审核原件仍由调用者选择。该检查不能判定报告是否真实或授权通过。
 
+### 组合场景
+
+高风险改动可先从验收范围选一两条组合路径。先定计划，运行后再从实测独立提取标签。只传可信、静止的本机 UTF-8 JSON 文件。以下用 SHA、PLAN_SHA、LOG_SHA 分别代替候选清单、计划文件、原始记录的 64 位十六进制 SHA-256，均按最终文件字节计算。
+
+plan.json 示例。翻页期间发生重排，导出集合仍完整且唯一。
+
+```json
+{"candidate":"SHA","paths":[{"id":"P1","entry":"export","state":"page1","event":"reorder","action":"next","expect":"complete-unique"}]}
+```
+
+actual.json 示例。expect 指本次实际使用的断言标识，结果另填 status。
+
+```json
+{"candidate":"SHA","plan_sha256":"PLAN_SHA","results":[{"id":"P1","entry":"export","state":"page1","event":"reorder","action":"next","expect":"complete-unique","status":"PASS","evidence_sha256":"LOG_SHA"}]}
+```
+
+```text
+python -B TOOL scenarios --plan plan.json
+python -B TOOL scenarios --plan plan.json --actual actual.json
+```
+
+- 每项含唯一 id、入口 entry、初态 state、途中事件 event、后续动作 action、预期或返回目标 expect。需要时在两侧各填准备身份 setup、登录身份 login、断言主体 subject（三者可不同），或设备 device 与安装产物摘要 installed，也可两组都用。每个设备与组合单独编号。除摘要外使用 [brief](#交接摘要) 的区分大小写的脱敏 ID 格式。
+- 计划非空且不填状态。实测只列一批，保留其他尝试。PASS 和 FAIL 必附 evidence_sha256。BLOCKED 和 NOT_RUN 可省略摘要，标签指计划项。未提供实测或缺项显示 MISSING。输出按计划列 checks，全 PASS 返回 0，漏项或未通过返回 1。格式错误、未知字段、重复、计划外项目、候选或计划摘要不符、标签错配返回 2，无部分报告。
+- 工具仅比声明。核原件时为 P1 另备独立回执 p1.json，如下例。用 [brief 的原件核对](#可选的原件核对) 实读 proof/logs/p1.txt，逐项比对两份输出的 candidate、id 与 check、status、evidence_sha256 与 reference_sha256。摘要不同就回查来源。还须人工核实执行命令、安装、断言与覆盖。两种工具都不判放行。
+
+```json
+{"candidate":"SHA","check":"P1","status":"PASS","reference":"logs/p1.txt","reference_sha256":"LOG_SHA"}
+```
+
+```text
+python -B TOOL brief --candidate SHA --expect-check P1 --evidence-root proof p1.json
+```
+
 ### 任务断点
 
 保留一处最新断点，沿用原记录中的任务、候选、原指派、写入范围和阻塞项。结构化 `sdlc-state` 可增加以下可选字段。
@@ -203,3 +247,16 @@ python -B TOOL metrics --input summary.jsonl
 - `intervals` 可给 `waiting_s` 和 `recovery_s` 各自一组相对起点的秒数区间。各组内部对重叠部分只计一次，例中等待 35 秒、恢复 10 秒。空数组表示实测为零，缺少该组且无数值表示未知。给出区间的指标不能另填数值。未知总耗时仍可合并区间，不推算总耗时。
 - 时长和端点须有限、非负且区间不得倒置。总耗时已知时，首个可用结果、等待、恢复及各端点均不得超过它。各指标可能重叠，不把它们相加。并行做其他工作的时间不当作纯等待。
 - `reworks` 沿用实际接收的返工指派次数。`environment_reruns` 计环境原因复跑批次，`driver_fixes` 计测试驱动修订次数，`recoveries` 计中断后接续次数，均为可选非负整数。一个批次按同一原因只计一次。漏检、用量和费用无可靠来源时保持未知。
+
+### 首审与返工
+
+需要复盘时运行 `python -B TOOL metrics --input samples.jsonl --review`。每次只传一个 `--input`，重复传入时退出码为 `2`，标准输出为空。只读显式指定的本机普通文件。保留原分组，另按输入顺序输出每个 task、slice 的 review 明细。不开此选项时仍按旧格式处理。下例首轮发现 1/2，后续新增中确认返工引入 1/1，实质返工一次，从开发到验收完成用时 120 秒。
+
+```jsonl
+{"task":"T4","slice":"export","kind":"fix","risk":"normal","environment":"local","workflow":"2.5","mode":"standard","preset":"balanced","elapsed_s":120,"reworks":1,"review":{"window":"development_to_acceptance","issues":[{"id":"F1","origin":"first","source":"R1"},{"id":"F2","origin":"introduced","source":"R2"}],"assignments":[{"id":"A2","kind":"substantive","source":"R1"}]}}
+```
+
+- 同一范围的第一次正式独审为首轮，分审合并。若设计组和代码组分开统计，各组单列 slice，代码组首次发现不能凭时间归为返工引入。只列独立必改项 issues 与已接收的正式返工 assignments。用稳定问题编号、原指派 ID 和指向原件的 source 代号，均按 brief 的 ID 语法。续修保留原发现，同一 ID 重复相同分类及出处只计一次，矛盾或与已填 reworks 总数不符报错。
+- origin 取 first（首轮）、missed（首轮已有且可检）、introduced（返工造成）、extension（原问题下独立新缺口）、new_evidence、spec、mixed 或 unknown。后七类均已知首轮后新增，依据见[复审](review.md)。first_share 以全部必改为分母，introduced_share 以首轮后新增为分母，只计确认引入的分子。两者都给 numerator、denominator、ratio。零分母时 ratio 为 null。混合和未知归因在 origins 单列。首现轮次都不明时省略整个 issues。
+- kind 取 substantive（实质修订规格、设计或产品）、evidence、driver、environment、recovery、mixed 或 unknown。按 kinds 查看分布。普通复跑或接续另记。混合原因保留各自证据，产品问题仍须修复复审，返工预算照计。
+- 仅 window 为 development_to_acceptance 时，development_s 取实测 elapsed_s 或 clock 推算值，substantive_reworks 取完整清单中 substantive 次数。缺计时仅耗时未知，含混合或未知指派时实质次数未知。阶段、未完成或其他口径用 partial，保留阶段用时和分类，两个完整窗口指标均为 null。review 及其三项均可缺或为 null。数组只在已核全时提供，空数组表示核实为零。

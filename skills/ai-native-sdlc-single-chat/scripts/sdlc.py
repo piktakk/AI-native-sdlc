@@ -495,7 +495,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("check-evidence", help="delegate to check_evidence.py")
-    sub.add_parser("metrics", help="summarize supplied task or slice measurements")
+    sub.add_parser("metrics", help="summarize task measurements and optional --review details")
+    p = sub.add_parser("scenarios", help="compare planned paths with reported runs", allow_abbrev=False)
+    p.add_argument("--plan", action="append", required=True, type=Path, metavar="FILE",
+                   help="JSON plan for a single candidate")
+    p.add_argument("--actual", action="append", type=Path, metavar="FILE",
+                   help="JSON results for this plan (omit to list gaps)")
     p = sub.add_parser("brief", help="summarize test receipts and flag gaps", allow_abbrev=False)
     p.add_argument("--candidate", action="append", required=True, metavar="SHA256")
     p.add_argument("--expect-check", action="append", required=True, metavar="ID")
@@ -531,6 +536,13 @@ def main(argv=None):
     p.add_argument("--section", required=True)
     opt = parser.parse_args(args)
     try:
+        if opt.action == "scenarios":
+            import scenarios
+            require(len(opt.plan) == 1 and len(opt.actual or []) <= 1,
+                    "supply one --plan and at most one --actual")
+            report, code = scenarios.check(opt.plan[0], opt.actual[0] if opt.actual else None)
+            emit(report)
+            return code
         if opt.action == "delta":
             return delta(opt)
         if opt.action == "brief":
