@@ -487,6 +487,12 @@ def brief(args):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["resources"]:
+        import resources
+        return resources.main(args[1:])
+    if args[:1] == ["batch"]:
+        import batch
+        return batch.main(args[1:])
     if args[:1] == ["check-evidence"]:
         return evidence.main(args[1:])
     if args[:1] == ["metrics"]:
@@ -494,6 +500,8 @@ def main(argv=None):
         return metrics.main(args[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("resources", help="check parallel disk budgets and sample available memory")
+    sub.add_parser("batch", help="check calibration or acceptance receipts against original records")
     sub.add_parser("check-evidence", help="delegate to check_evidence.py")
     sub.add_parser("metrics", help="summarize task measurements and optional --review details")
     p = sub.add_parser("scenarios", help="compare planned paths with reported runs", allow_abbrev=False)

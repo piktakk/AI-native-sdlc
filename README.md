@@ -1,15 +1,17 @@
 # AI-native SDLC for Codex
 
-**2.5** 仅使用 Codex。默认快速模式，按改动风险选择极速、快速、标准或严格。 [自适应流程](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.5.1** 仅使用 Codex。默认快速模式，按改动风险选择极速、快速、标准或严格。 [自适应流程](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **用一个聊天推进开发，让执行和审核各自独立。**
 
 给出目标、约束和停止点。快速模式下，A 一次交付简版设计、实现和测试结果，独立 B 审核同一候选。已有工单即可承载目标、验收和证据引用，执行与审核分别留档。
 
-2.5 把高风险操作组合放进首轮检查。例如导出两页数据时，另一人改了排序，结果会不会缺行？分开审核的模块也要在同一候选上检查交界。返工时沿共享规则查同类错误，重复遗漏就回查设计和断言。小改仍可直接沿用工单。
+长任务先合算并行作业的磁盘峰值，用一正一反校准测试和汇总。每项结束即保存，中断后核原件，只补缺项。首轮沿写入追到各读取入口，核完整文字、操作结果和重开状态。小改仍可沿用工单，旧记录无需迁移。
 
 | 你想确认什么 | 可选的本地命令 |
 | --- | --- |
+| 同卷并行作业是否留足空间 | [resources](skills/ai-native-sdlc-single-chat/references/resources.md) |
+| 反例是否命中指定错误，验收还缺哪项 | [batch](skills/ai-native-sdlc-single-chat/references/batch.md) |
 | 哪些计划路径漏跑，身份或安装是否错配 | [scenarios](skills/ai-native-sdlc-single-chat/references/checks.md#组合场景) |
 | 首轮发现多少，返工引入多少，开发到验收花了多久 | [metrics --review](skills/ai-native-sdlc-single-chat/references/checks.md#首审与返工) |
 | 任务停在哪里，谁还在处理 | [status / resume --compact](skills/ai-native-sdlc-single-chat/references/checks.md#任务断点) |

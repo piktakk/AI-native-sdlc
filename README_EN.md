@@ -1,15 +1,17 @@
 # AI-native SDLC for Codex
 
-**2.5** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.5.1** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **One chat for software delivery, with independent implementation and review.**
 
 Set the goal, constraints, and stopping point. In fast mode, A delivers a short design, the implementation, and test results in one assignment. An independent B reviews the same candidate. Keep the goal, acceptance criteria, and references in the existing issue if available, with separate records for implementation and review.
 
-In 2.5, review risky sequences in the first round. For example, can an export lose rows if someone changes the sort order between pages? When reviewers split the work, one independent reviewer checks the interactions on the same candidate. Look for related defects during fixes. Repeated omissions call for a review of the design and assertions. Small changes can stay in the existing issue.
+For large jobs, budget parallel disk use by volume. Run a positive and a negative control through the same test and reporting path. Save each result as it finishes. After an interruption, verify the originals and fill only the gaps. In the first review, trace writes to each reader and check the full message and state after reopening. Small changes can stay in the existing issue. Existing records need no conversion.
 
 | What to check | Optional local command |
 | --- | --- |
+| Disk space for concurrent jobs | [resources](skills/ai-native-sdlc-single-chat/references/resources.md) |
+| Expected failure reasons and missing acceptance results | [batch](skills/ai-native-sdlc-single-chat/references/batch.md) |
 | Missing paths, mismatched roles or installed builds | [scenarios](skills/ai-native-sdlc-single-chat/references/checks.md#组合场景) |
 | First-round findings, issues introduced during rework, substantive retries and time to acceptance | [metrics --review](skills/ai-native-sdlc-single-chat/references/checks.md#首审与返工) |
 | Last result and active assignments | [status / resume --compact](skills/ai-native-sdlc-single-chat/references/checks.md#任务断点) |

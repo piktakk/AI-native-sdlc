@@ -15,6 +15,12 @@ $ai-native-sdlc-single-chat 修复空数据导出时丢失 CSV 表头的问题�
 
 This example uses a header-only CSV response for empty input. Specify the API and column-order constraints, empty and non-empty regression cases, and local verification as the stopping point. The reviewer checks the actual assertions and records any required changes for the next candidate.
 
+## 试跑表头校准和补齐
+
+从技能目录外的私有工作区运行 `python -B EXAMPLE demo-batch`，将 EXAMPLE 换成已安装的 [scripts/example_batch.py](../skills/ai-native-sdlc-single-chat/scripts/example_batch.py) 路径，选择未占用的新目录名。脚本写入合成样本和逐项回执。先核列顺序错误命中指定反例，再看验收批从缺第二项到全部通过。两次汇总的首项原件摘要应相同。只测了示例驱动，实际产品需单独验证。[字段和恢复规则](../skills/ai-native-sdlc-single-chat/references/batch.md)
+
+Run `python -B EXAMPLE demo-batch` in a private workspace outside the installation. Replace EXAMPLE with the path to the installed scripts/example_batch.py. The script creates a new folder with synthetic files and receipts. Look for COUNTEREXAMPLE on a reversed header, then MISSING and finally two PASS outcomes in the separate acceptance batch. The first receipt stays unchanged through resumption.
+
 ## 如果导出还需要分页
 
 只有涉及分页时才补这条路径。先约定导出按开始时的快照取数。首批两行 A、B 已读，另一端将 C 排到 A 前，随后取第二批。只验两批各有两行会漏掉重复 B、缺少 C。应核文件恰含 A、B、C、D 各一次，顺序与原快照一致。另试读取失败后改筛选，确认可重试且不能下载残缺文件。

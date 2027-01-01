@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.5.1
+
+- `resources` 按卷合算并行增量并报告内存观测。大批作业先核预算和共享依赖，按归属回收临时产物。
+- `batch` 核对计划、原件与逐项回执。先校准正反对照，验收另判。附可运行的中断补齐示例。
+- 明确开发复测与全量条件、跨入口首轮检查、触发原因和纯等待计时。汇报先讲交付状态。保留原命令、默认模式、审核与授权要求。
+
+Version 2.5.1 adds optional per-volume budgets and batch receipt checks. A CSV example demonstrates calibration and resumption. The workflow clarifies regression scope, first-round checks, rework causes, timing and progress reports. Existing commands and approval rules remain in effect.
+
 ## v2.5.0
 
 - 首轮检查跨模块组合、操作中途的变化与失败后的交互。分审在同一候选上汇总，追查同类遗漏及根因，按证据等效性复测。
