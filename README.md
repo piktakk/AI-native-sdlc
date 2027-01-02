@@ -1,6 +1,6 @@
 # AI-native SDLC for Codex
 
-**2.5.1** 仅使用 Codex。默认快速模式，按改动风险选择极速、快速、标准或严格。 [自适应流程](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.6.0** 仅使用 Codex。默认快速模式，按改动风险选择极速、快速、标准或严格。 [自适应流程](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **用一个聊天推进开发，让执行和审核各自独立。**
 
@@ -57,6 +57,14 @@ CSV 空数据导出时保留表头。
 - **临时切换资源** · 「编码关口用额度优先，完成后恢复平衡。」
 
 同一聊天里无需重复点名 Skill。解释代码和查询进度通常直接回答。
+
+## 需求里的决定从哪里来
+
+确认意图后、写规格前做[调研](skills/ai-native-sdlc-single-chat/references/research.md)。小改可引用仍有效的依据（R0），有具体问题做专项查证（R1），新产品或整体改版做完整调研（R2）。按你的联网要求和停止点执行。只要调研就交结论和资料，沿用七个关口。
+
+前端默认先读 `oil-ux`、`oil-ui`、`oil-motion-effect`，把有用的做法用到当前流程、界面和动效，再带问题上网查案例和一手资料。离线或复用也逐项核对。只有查明确实不可用、职责不适用或用户限制时才跳过该项，注明依据、替代与缺口，继续用其余适用项。
+
+例如做筛选弹层，先确定取消后保留什么、按钮如何布局、关闭后焦点回到哪里，再查目标组件是否支持。需求正文汇总来源和取舍，给采用的决定配可测验收项。[完整资料](skills/ai-native-sdlc-single-chat/assets/research.md)随需求作附件，也可直接记在原工单。
 
 ## 一轮开发如何推进
 

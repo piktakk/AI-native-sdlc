@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.6.0
+
+- 意图与规格之间增加[调研步骤](skills/ai-native-sdlc-single-chat/references/research.md)，支持 R0 复用、R1 专项和 R2 完整调研。沿用七关、原有工具与授权边界。
+- 前端默认先读并使用 `oil-ux`、`oil-ui`、`oil-motion-effect`，再按范围带问题联网。逐项确认不可用、不适用或用户限制才跳过，保留依据、替代和缺口。
+- 完整资料随需求作附件或并入工单。正文汇总来源、取舍和验收编号，独审回查原件与同候选证据。
+
+Version 2.6.0 adds evidence reuse, targeted research and full research between intent and specification. Frontend work applies the three Oil skills before web research, with documented exceptions per skill. Requirements link decisions to the full record and testable acceptance criteria. Existing gates, tools and permissions still apply.
+
 ## v2.5.1
 
 - `resources` 按卷合算并行增量并报告内存观测。大批作业先核预算和共享依赖，按归属回收临时产物。

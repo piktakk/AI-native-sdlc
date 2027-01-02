@@ -1,6 +1,6 @@
 # AI-native SDLC for Codex
 
-**2.5.1** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
+**2.6.0** Codex only. Fast is the default. Choose express, fast, standard, or strict according to the risk of the change. [Adaptive workflow](skills/ai-native-sdlc-single-chat/references/adaptive.md)
 
 **One chat for software delivery, with independent implementation and review.**
 
@@ -57,6 +57,14 @@ Include test and review results.
 - **Change the preset temporarily** · “Use quota priority for implementation, then restore balanced.”
 
 The same chat retains the active skill preference. Code explanations and status questions usually get a direct answer.
+
+## How research informs requirements
+
+Once intent is clear, [research](skills/ai-native-sdlc-single-chat/references/research.md) informs the specification. Reuse current evidence for small changes (R0), investigate a specific question (R1), or study the full scope of a new product or redesign (R2). Follow the user's web access instructions and stopping point. A research-only request ends with findings and sources. The seven gates remain unchanged.
+
+For frontend work, first read `oil-ux`, `oil-ui`, and `oil-motion-effect` and apply relevant guidance. Then take open questions to the web for examples and primary sources. Check each skill even offline or when reusing evidence. Skip one only when it is demonstrably unavailable, outside its remit, or restricted by the user. Record the reason, fallback and remaining gap. Keep using the other applicable skills.
+
+For a filter dialog, first decide what survives cancellation, how to place actions and where focus should return. Then check whether the target component supports that behavior. Summarize sources and trade-offs in the specification and map each adopted decision to testable acceptance criteria. Keep the [full research record](skills/ai-native-sdlc-single-chat/assets/research.md) as an attachment or in the same issue.
 
 ## How one round works
 
